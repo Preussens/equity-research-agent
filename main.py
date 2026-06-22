@@ -19,6 +19,9 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from dotenv import load_dotenv
+load_dotenv() 
+
 # Validate secrets before any imports that might silently fail
 def _check_env():
     missing = []
