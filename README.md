@@ -223,7 +223,3 @@ Claude's 200K context window is useful for long SEC filings. The tool_use API en
 ## Author
 
 Built by Wei Jie as a portfolio project for quantitative research and AI engineering roles.
-
-Background: [Your background — e.g. econometrics training, multilingual (Mandarin, Thai, English), Singapore financial markets focus]
-
-Contact: [your email or LinkedIn]
