@@ -1,0 +1,201 @@
+# src/rag/retriever.py
+
+"""
+ChromaDB vector store for SEC filing chunks.
+
+Architecture decisions:
+
+1. Persistent local store (not in-memory)
+   - Chunks are stored in data/chroma_db/ between runs
+   - Re-indexing only happens when a new filing is available
+   - Development runs are instant after first index
+
+2. One collection per ticker
+   - Isolates AAPL chunks from DBS chunks
+   - Allows per-ticker deletion/re-index without affecting others
+
+3. Embedding model: ChromaDB default (all-MiniLM-L6-v2)
+   - Runs locally, no API key needed
+   - 384-dimensional embeddings, fast on CPU
+   - Good enough for semantic search over financial text
+   - Trade-off vs OpenAI embeddings: slightly lower quality,
+     but zero cost and no latency for embedding calls
+
+4. Query strategy:
+   - We run multiple targeted queries per analysis
+     (one per key topic: risk factors, revenue, competition)
+   - Deduplicate by chunk_id before returning
+   - Return top-k most relevant chunks across all queries
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Optional
+import chromadb
+from chromadb.config import Settings
+
+
+CHROMA_DB_PATH = Path(__file__).parent.parent.parent / "data" / "chroma_db"
+CHROMA_DB_PATH.mkdir(parents=True, exist_ok=True)
+
+# How many chunks to retrieve per query
+DEFAULT_TOP_K = 3
+
+# Queries used to retrieve relevant SEC content for equity analysis
+ANALYSIS_QUERIES = [
+    "revenue growth drivers and business segments",
+    "risk factors competition regulatory",
+    "management discussion operating results margins",
+    "liquidity capital resources debt obligations",
+    "forward looking guidance outlook",
+]
+
+
+def get_collection(ticker: str) -> chromadb.Collection:
+    """
+    Get or create a ChromaDB collection for a ticker.
+    Collection name is lowercase ticker (ChromaDB requirement).
+    """
+    client = chromadb.PersistentClient(
+        path=str(CHROMA_DB_PATH),
+        settings=Settings(anonymized_telemetry=False),
+    )
+    collection_name = f"sec_{ticker.lower().replace('.', '_')}"
+    collection = client.get_or_create_collection(
+        name=collection_name,
+        metadata={"ticker": ticker, "hnsw:space": "cosine"},
+    )
+    return collection
+
+
+def index_chunks(ticker: str, chunks: list[dict]) -> int:
+    """
+    Store chunks in ChromaDB. Skips chunks already indexed (by chunk_id).
+    Returns number of chunks newly added.
+    """
+    if not chunks:
+        return 0
+
+    collection = get_collection(ticker)
+
+    # Check which chunk_ids already exist
+    existing = set()
+    try:
+        existing_ids = collection.get(
+            ids=[c["chunk_id"] for c in chunks]
+        )["ids"]
+        existing = set(existing_ids)
+    except Exception:
+        pass
+
+    new_chunks = [c for c in chunks if c["chunk_id"] not in existing]
+
+    if not new_chunks:
+        print(f"[retriever] {ticker}: all {len(chunks)} chunks already indexed")
+        return 0
+
+    # Add to ChromaDB
+    collection.add(
+        documents=[c["text"] for c in new_chunks],
+        ids=[c["chunk_id"] for c in new_chunks],
+        metadatas=[
+            {
+                "ticker": c["ticker"],
+                "form_type": c["form_type"],
+                "filing_date": c["filing_date"],
+                "section_hint": c["section_hint"],
+                "chunk_index": c["chunk_index"],
+                "char_start": c["char_start"],
+            }
+            for c in new_chunks
+        ],
+    )
+
+    print(f"[retriever] {ticker}: indexed {len(new_chunks)} new chunks "
+          f"({len(existing)} already existed)")
+    return len(new_chunks)
+
+
+def retrieve_relevant_chunks(
+    ticker: str,
+    queries: Optional[list[str]] = None,
+    top_k: int = DEFAULT_TOP_K,
+    section_filter: Optional[str] = None,
+) -> list[dict]:
+    """
+    Retrieve the most relevant SEC chunks for a set of queries.
+
+    Runs each query independently and deduplicates results.
+    Returns list of chunk dicts ordered by relevance score.
+
+    Args:
+        ticker: Stock ticker
+        queries: List of query strings. Defaults to ANALYSIS_QUERIES.
+        top_k: Number of results per query before deduplication
+        section_filter: If set, only return chunks from this section
+                       (e.g. "risk_factors", "mda")
+    """
+    collection = get_collection(ticker)
+
+    if collection.count() == 0:
+        print(f"[retriever] {ticker}: no chunks in store — skipping retrieval")
+        return []
+
+    queries = queries or ANALYSIS_QUERIES
+    seen_ids = set()
+    results = []
+
+    where_filter = {"section_hint": section_filter} if section_filter else None
+
+    for query in queries:
+        try:
+            query_result = collection.query(
+                query_texts=[query],
+                n_results=min(top_k, collection.count()),
+                where=where_filter,
+                include=["documents", "metadatas", "distances"],
+            )
+
+            docs = query_result.get("documents", [[]])[0]
+            metas = query_result.get("metadatas", [[]])[0]
+            distances = query_result.get("distances", [[]])[0]
+
+            for doc, meta, dist in zip(docs, metas, distances):
+                chunk_id = f"{meta.get('ticker')}_{meta.get('form_type')}_{meta.get('chunk_index')}"
+                if chunk_id not in seen_ids:
+                    seen_ids.add(chunk_id)
+                    results.append({
+                        "text": doc,
+                        "metadata": meta,
+                        "relevance_score": round(1 - dist, 4),  # cosine: lower dist = more relevant
+                    })
+
+        except Exception as e:
+            print(f"[retriever] Query failed for '{query}': {e}")
+            continue
+
+    # Sort by relevance score descending
+    results.sort(key=lambda x: x["relevance_score"], reverse=True)
+
+    print(f"[retriever] {ticker}: retrieved {len(results)} unique chunks "
+          f"across {len(queries)} queries")
+
+    return results
+
+
+def is_indexed(ticker: str) -> bool:
+    """Check if a ticker already has chunks in the store."""
+    try:
+        collection = get_collection(ticker)
+        return collection.count() > 0
+    except Exception:
+        return False
+
+
+def chunk_count(ticker: str) -> int:
+    """Return number of chunks stored for a ticker."""
+    try:
+        return get_collection(ticker).count()
+    except Exception:
+        return 0

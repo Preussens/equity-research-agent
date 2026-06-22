@@ -34,6 +34,10 @@ from src.tools.market_data import (
 )
 from src.ingestion.multilingual import fetch_multilingual_news
 
+from src.rag.sec_fetcher import fetch_sec_text
+from src.rag.chunker import split_into_chunks
+from src.rag.retriever import index_chunks, retrieve_relevant_chunks, is_indexed
+
 
 def data_agent(state: ResearchState) -> dict[str, Any]:
     """
@@ -110,10 +114,37 @@ def data_agent(state: ResearchState) -> dict[str, Any]:
     print(f"[data_agent] Errors: {errors if errors else 'none'}")
     print(f"[data_agent] Done.\n")
 
+    # ------------------------------------------------------------------
+    # SEC filing RAG — fetch, chunk, index, retrieve
+    # ------------------------------------------------------------------
+    sec_chunks = []
+    try:
+        if is_indexed(ticker):
+            print(f"[data_agent] SEC chunks already indexed for {ticker} — retrieving")
+            sec_chunks = retrieve_relevant_chunks(ticker)
+        else:
+            print(f"[data_agent] Fetching SEC 10-K for {ticker}...")
+            sec_text = fetch_sec_text(ticker, form_type="10-K")
+            if sec_text:
+                chunks = split_into_chunks(
+                    text=sec_text,
+                    ticker=ticker,
+                    form_type="10-K",
+                    filing_date=analysis_date,
+                )
+                index_chunks(ticker, chunks)
+                sec_chunks = retrieve_relevant_chunks(ticker)
+            else:
+                print(f"[data_agent] No SEC text available for {ticker}")
+    except Exception as e:
+        errors.append(f"sec_rag_failed: {e}")
+        print(f"[data_agent] WARNING: SEC RAG failed: {e}")
+
     return {
         "price_data": price_data,
         "raw_financials": raw_financials,
         "news_items": news_items if news_items else [],
+        "sec_chunks": sec_chunks,
         "errors": errors,
     }
 

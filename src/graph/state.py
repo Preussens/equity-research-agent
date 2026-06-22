@@ -42,6 +42,7 @@ class ResearchState(TypedDict):
     price_data: Optional[dict[str, Any]]         # fetch_price_data() output
     raw_financials: Optional[dict[str, Any]]     # fetch_raw_financials() output
     news_items: Optional[list[dict]]             # English + multilingual news
+    sec_chunks: Optional[list[dict]]         # Retrieved SEC filing chunks (RAG)
 
     # ── Analytics layer (populated by analytics_node — no LLM) ─
     financial_metrics: Optional[dict[str, Any]]  # compute_financial_metrics() output
@@ -76,6 +77,7 @@ def make_initial_state(ticker: str, analysis_date: str) -> ResearchState:
         price_data=None,
         raw_financials=None,
         news_items=None,
+        sec_chunks=None,
         financial_metrics=None,
         sentiment_result=None,
         thesis_json=None,

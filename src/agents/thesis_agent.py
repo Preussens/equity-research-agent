@@ -137,6 +137,7 @@ def thesis_agent(state: ResearchState) -> dict[str, Any]:
     price_data = state.get("price_data") or {}
     financial_metrics = state.get("financial_metrics") or {}
     sentiment_result = state.get("sentiment_result") or {}
+    sec_chunks = state.get("sec_chunks") or []
     token_usage = dict(state.get("token_usage", {}))
     qa_history = state.get("qa_history", [])
 
@@ -173,6 +174,22 @@ def thesis_agent(state: ResearchState) -> dict[str, Any]:
         f"Beta: {price_data.get('beta', 'N/A')}"
     )
 
+    # Format SEC chunks
+    sec_context = ""
+    if sec_chunks:
+        sec_text_parts = []
+        for i, chunk in enumerate(sec_chunks[:5], 1):  # top 5 most relevant
+            meta = chunk.get("metadata", {})
+            sec_text_parts.append(
+                f"{i}. [{meta.get('section_hint', 'unknown')} | "
+                f"relevance: {chunk.get('relevance_score', 0):.3f}]\n"
+                f"{chunk['text'][:400]}..."
+            )
+        sec_context = (
+            f"\n\n=== SEC FILING EXCERPTS ({meta.get('form_type', '10-K')}) ===\n"
+            + "\n\n".join(sec_text_parts)
+        )
+
     user_message = (
         f"Company: {ticker}\n"
         f"Analysis date: {state['analysis_date']}\n\n"
@@ -181,7 +198,9 @@ def thesis_agent(state: ResearchState) -> dict[str, Any]:
         f"{_format_metrics(financial_metrics)}\n\n"
         f"=== NEWS SENTIMENT ===\n{sentiment_text}"
         f"{revision_context}\n\n"
+        f"{sec_context}\n\n"
         f"Form a structured investment thesis for {ticker}."
+        
     )
 
     result, tokens = call_llm(
