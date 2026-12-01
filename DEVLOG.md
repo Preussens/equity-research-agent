@@ -1,5 +1,64 @@
 # Dev log
 
+## 2026-12-01 (part 2) — A QA step that can actually check the brief
+
+After the RAG fixes I ran the pipeline for real on AAPL. The brief now quoted the current 10-K correctly (8 of 9 filing figures exact), but the run exposed four problems in the QA loop: QA couldn't verify most numbers, a rejected brief was saved as if it had passed, the revision cap was off by one, and the rating flipped during a revision.
+
+| | Before | After |
+| --- | --- | --- |
+| Sources QA sees | 5 metrics, thesis, news themes | price, all metrics, news articles, 10-K excerpts, sentiment |
+| Real 10-K / news figures | looked invented to QA | ~30 traced to their source |
+| Real invention ("2.2B+ installed base") | caught partly by luck | the only number flagged |
+| Brief QA rejected | saved with no warning | warning banner + `qa_status` |
+| Revision rounds allowed | 1 (README said 2) | 2 |
+| Revision | rewrote the thesis; BUY → HOLD | edits the previous thesis; rating changes logged |
+
+Verified with one real QA call (~$0.04) on the brief that had failed. Tests: 24 → 36, none using the API. Not yet verified with a full real run: whether revisions now keep the rating stable.
+
+### 8. QA couldn't see the sources it was checking
+
+**What went wrong.** QA failed the brief for "invented numbers". Some were real figures from the 10-K ($85.8B buybacks, 76.2% Services gross margin); one was a genuine invention, "2.2B+ installed base", which appears in no source.
+
+**Why.** QA received only 5 of the computed metrics, the thesis JSON and the news themes. It never saw the 10-K excerpts, the news articles, the price data or metrics like EV/EBITDA and FCF yield. So it couldn't tell a real filing figure from a made-up one, and it treated the LLM-written thesis as a "source of truth".
+
+**How it was found.** By checking each 10-K figure in the brief against the filing text (8 of 9 exact), then reading what the QA prompt actually contained.
+
+**Fix.** A shared `src/agents/evidence.py` formats every source once; the thesis agent and QA both use it, so QA sees exactly what the thesis was built from (a test checks they see identical 10-K excerpts). QA's prompt now spells out what counts as supported: the number appears in a source, allowing for rounding and unit changes, or it is correct simple arithmetic on source numbers. The thesis is marked as LLM-written, not a source. QA also returns `unsupported_numbers`, so its verdicts can be audited.
+
+**Result.** Re-running only QA on the failed brief: it flagged "2.2B+ installed base" and nothing else, traced about 30 real figures to their sources, and checked the brief's arithmetic ("within 2% of the 52-week high" = 1.89%). It also put two numbers it had judged *supported* into `unsupported_numbers`; I tightened that field's description.
+
+**Lesson.** A checker is only as good as its evidence. If the reviewer sees less than the author, it raises false alarms and misses real errors in the same pass.
+
+### 9. A rejected brief looked like an approved one
+
+**What went wrong.** QA rejected both versions of the brief, the revision cap ended the run, and the report was saved with no sign that it had failed review.
+
+**Why.** The router simply ended the graph when the cap was reached; nothing recorded or showed the final verdict.
+
+**Fix.** A new `finalize_report` node that every route ends at. It sets `qa_status`, and if QA never passed the brief it puts a warning banner at the top listing the failed criteria and unsupported numbers. The CLI prints whether QA approved the brief, and the dashboard shows the banner.
+
+**Lesson.** A safety limit that stops a loop must also say it stopped. Otherwise "gave up" and "succeeded" produce the same output.
+
+### 10. The revision cap was off by one
+
+**What went wrong.** `MAX_REVISIONS = 2`, and the README promised 2 revisions, but the pipeline only ever made 1.
+
+**Why.** `revision_count` counts QA rejections, not revisions done. The router stopped when the count reached 2, which happens at the second rejection, after only one revision.
+
+**Fix.** Allow another revision while `revision_count <= MAX_REVISIONS`: up to 2 revision rounds and 3 QA passes. Also removed a dead route to `writer_agent`, which isn't a graph edge. A whole-graph test with always-failing QA checks it stops after exactly 3 passes.
+
+**Lesson.** Name counters for exactly what they count, and test loop limits at the boundary.
+
+### 11. The rating flipped during a revision
+
+**What went wrong.** The first QA pass only asked for one missing news theme to be mentioned. After the revision, the recommendation had changed from BUY to HOLD.
+
+**Why.** A revision re-ran the thesis agent from scratch with QA's notes attached. It never saw its previous thesis, so it re-derived the whole view and landed somewhere else.
+
+**Fix.** A revision now gets the previous thesis and is told to fix only QA's issues and keep the recommendation and conviction unless QA showed they are unsupported. If the rating still changes, the run records it in `errors`.
+
+**Lesson.** An LLM asked to "do it again" will give a different answer. To get a targeted fix, give it the previous output and ask for an edit.
+
 ## 2026-12-01 — From silently wrong to measured and fixed
 
 I came back to this project four months after building it. Data drift had broken the metrics, the news and the SEC filing without a single crash. I fixed those, then built a free retrieval eval, which showed that **0%** of 20 checked 10-K facts reached the LLM. Two measured fixes raised that to **75%**.

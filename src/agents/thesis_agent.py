@@ -24,7 +24,7 @@ from typing import Any, Optional
 from pydantic import BaseModel, Field
 
 from src.graph.state import ResearchState
-from src.rag.retriever import context_text, select_context_chunks
+from src.agents.evidence import format_metrics, format_price, format_sec_excerpts
 from src.utils.llm import call_llm
 
 
@@ -77,59 +77,6 @@ Critical rules:
 """
 
 
-def _format_metrics(metrics: dict) -> str:
-    """Format FinancialMetrics dict as a readable section for the LLM prompt."""
-    if not metrics:
-        return "No financial metrics available."
-
-    lines = []
-    lines.append("=== VALUATION ===")
-    lines.append(f"P/E ratio:     {_fmt(metrics.get('pe_ratio'))}x")
-    lines.append(f"P/B ratio:     {_fmt(metrics.get('pb_ratio'))}x")
-    lines.append(f"EV/EBITDA:     {_fmt(metrics.get('ev_ebitda'))}x")
-    lines.append(f"P/S ratio:     {_fmt(metrics.get('ps_ratio'))}x")
-
-    lines.append("\n=== PROFITABILITY ===")
-    lines.append(f"Gross margin:  {_pct(metrics.get('gross_margin'))}")
-    lines.append(f"Operating margin: {_pct(metrics.get('operating_margin'))}")
-    lines.append(f"Net margin:    {_pct(metrics.get('net_margin'))}")
-    lines.append(f"ROE:           {_pct(metrics.get('roe'))}")
-    lines.append(f"ROA:           {_pct(metrics.get('roa'))}")
-    lines.append(f"ROIC:          {_pct(metrics.get('roic'))}")
-
-    lines.append("\n=== GROWTH ===")
-    lines.append(f"Revenue CAGR (3Y):  {_pct(metrics.get('revenue_cagr_3y'))}")
-    lines.append(f"Earnings CAGR (3Y): {_pct(metrics.get('earnings_cagr_3y'))}")
-    lines.append(f"Gross margin trend: {metrics.get('gross_margin_trend', 'N/A')}")
-
-    lines.append("\n=== SOLVENCY ===")
-    lines.append(f"Debt/Equity:   {_fmt(metrics.get('debt_to_equity'))}x")
-    lines.append(f"Current ratio: {_fmt(metrics.get('current_ratio'))}x")
-    lines.append(f"Interest coverage: {_fmt(metrics.get('interest_coverage'))}x")
-
-    lines.append("\n=== CASH FLOW ===")
-    lines.append(f"FCF yield:     {_pct(metrics.get('fcf_yield'))}")
-    lines.append(f"CapEx/Revenue: {_pct(metrics.get('capex_to_revenue'))}")
-
-    flags = metrics.get("data_quality_flags", [])
-    if flags:
-        lines.append(f"\n⚠ DATA QUALITY FLAGS: {', '.join(flags)}")
-
-    return "\n".join(lines)
-
-
-def _fmt(v) -> str:
-    if v is None:
-        return "N/A"
-    return f"{v:.2f}"
-
-
-def _pct(v) -> str:
-    if v is None:
-        return "N/A"
-    return f"{v * 100:.1f}%"
-
-
 def thesis_agent(state: ResearchState) -> dict[str, Any]:
     """
     LangGraph node: synthesise financial metrics and sentiment into a thesis.
@@ -145,15 +92,25 @@ def thesis_agent(state: ResearchState) -> dict[str, Any]:
     print(f"\n[thesis_agent] Forming thesis for {ticker} "
           f"(revision: {state.get('revision_count', 0)})")
 
-    # Include revision notes from previous QA pass if this is a revision
+    # On a revision, EDIT the previous thesis rather than writing a new one.
+    # Re-deriving from scratch let the rating flip (BUY -> HOLD in the 1 Dec
+    # run) when QA had only asked for a missing news theme.
+    previous_thesis = state.get("thesis_json") or {}
     revision_context = ""
-    if qa_history:
+    if qa_history and qa_history[-1].get("verdict") != "PASS":
         last_qa = qa_history[-1]
+        unsupported = last_qa.get("unsupported_numbers") or []
         revision_context = (
-            f"\n\n=== REVISION INSTRUCTIONS (from QA agent) ===\n"
-            f"{last_qa.get('revision_notes', '')}\n"
-            f"Failed criteria to address: {last_qa.get('failed_criteria', [])}\n"
-            f"===========================================\n"
+            f"\n\n=== REVISION REQUEST (from QA) ===\n"
+            f"Your previous thesis is below. Revise it to fix ONLY the issues QA "
+            f"raised, and keep everything else as it is. In particular, keep the "
+            f"recommendation and conviction unless a QA issue directly shows they "
+            f"are unsupported by the data.\n\n"
+            f"QA notes:\n{last_qa.get('revision_notes', '')}\n"
+            f"Failed criteria: {last_qa.get('failed_criteria', [])}\n"
+            + (f"Unsupported numbers to remove or source: {unsupported}\n" if unsupported else "")
+            + f"\nPrevious thesis:\n{json.dumps(previous_thesis, indent=2)}\n"
+            f"==================================\n"
         )
 
     # Format sentiment
@@ -165,46 +122,22 @@ def thesis_agent(state: ResearchState) -> dict[str, Any]:
         f"Language coverage: {sentiment_result.get('language_coverage', {})}"
     )
 
-    # Format price context
-    price_text = (
-        f"Current price: {price_data.get('current_price', 'N/A')} "
-        f"{price_data.get('currency', 'USD')}\n"
-        f"52W high: {price_data.get('price_52w_high', 'N/A')} | "
-        f"52W low: {price_data.get('price_52w_low', 'N/A')}\n"
-        f"Market cap: {price_data.get('market_cap', 'N/A')}\n"
-        f"Beta: {price_data.get('beta', 'N/A')}"
-    )
-
-    # Format SEC chunks
-    sec_context = ""
-    if sec_chunks:
-        # Same selection the eval scores (eval/run_retrieval_eval.py):
-        # each query's best match first, whole chunks
-        sec_text_parts = []
-        for i, chunk in enumerate(select_context_chunks(sec_chunks), 1):
-            meta = chunk.get("metadata", {})
-            sec_text_parts.append(
-                f"{i}. [{meta.get('section_hint', 'unknown')} | "
-                f"relevance: {chunk.get('relevance_score', 0):.3f}]\n"
-                f"{context_text(chunk)}"
-            )
-        sec_context = (
-            f"\n\n=== SEC FILING EXCERPTS ({meta.get('form_type', '10-K')}, "
-            f"filed {meta.get('filing_date') or 'unknown date'}) ===\n"
-            + "\n\n".join(sec_text_parts)
-        )
+    # Same formatting QA uses to check the brief (src/agents/evidence.py)
+    price_text = format_price(price_data)
+    sec_excerpts = format_sec_excerpts(sec_chunks)
+    sec_context = f"\n\n{sec_excerpts}" if sec_excerpts else ""
 
     user_message = (
         f"Company: {ticker}\n"
         f"Analysis date: {state['analysis_date']}\n\n"
         f"=== PRICE DATA ===\n{price_text}\n\n"
         f"=== FINANCIAL METRICS (pre-computed) ===\n"
-        f"{_format_metrics(financial_metrics)}\n\n"
+        f"{format_metrics(financial_metrics)}\n\n"
         f"=== NEWS SENTIMENT ===\n{sentiment_text}"
+        f"{sec_context}"
         f"{revision_context}\n\n"
-        f"{sec_context}\n\n"
-        f"Form a structured investment thesis for {ticker}."
-        
+        + (f"Return the revised thesis for {ticker}." if revision_context
+           else f"Form a structured investment thesis for {ticker}.")
     )
 
     result, tokens = call_llm(
@@ -229,9 +162,17 @@ def thesis_agent(state: ResearchState) -> dict[str, Any]:
           f"({result.conviction} conviction) | Tokens: {tokens}")
     print(f"[thesis_agent] Bull cases: {len(result.bull_case)} | "
           f"Bear cases: {len(result.bear_case)}")
-    print(f"[thesis_agent] Done.\n")
 
-    return {
-        "thesis_json": thesis_json,
-        "token_usage": token_usage,
-    }
+    update: dict[str, Any] = {"thesis_json": thesis_json, "token_usage": token_usage}
+
+    # A revision should not move the rating; record it if it does
+    before = (previous_thesis.get("recommendation"), previous_thesis.get("conviction"))
+    after = (result.recommendation, result.conviction)
+    if revision_context and before[0] and before != after:
+        note = (f"rating_changed_on_revision: {before[0]} ({before[1]}) -> "
+                f"{after[0]} ({after[1]})")
+        print(f"[thesis_agent] WARNING: {note}")
+        update["errors"] = list(state.get("errors", [])) + [note]
+
+    print(f"[thesis_agent] Done.\n")
+    return update

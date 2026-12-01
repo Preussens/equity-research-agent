@@ -166,6 +166,7 @@ else:
         "thesis_agent":    "💡 Forming thesis",
         "writer_agent":    "✍️  Writing brief",
         "qa_agent":        "✅ QA evaluation",
+        "finalize_report": "🏁 Finalizing report",
     }
     NODES = list(NODE_LABELS.keys())
 
