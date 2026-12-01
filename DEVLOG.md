@@ -1,0 +1,168 @@
+# Dev log
+
+## 2026-12-01 — From silently wrong to measured and fixed
+
+I came back to this project four months after building it. Data drift had broken the metrics, the news and the SEC filing without a single crash. I fixed those, then built a free retrieval eval, which showed that **0%** of 20 checked 10-K facts reached the LLM. Two measured fixes raised that to **75%**.
+
+- Pull requests: [#1](https://github.com/Preussens/equity-research-agent/pull/1) (data drift, `--mock-llm`, SEC refresh), [#2](https://github.com/Preussens/equity-research-agent/pull/2) (plotly), and `feat/eval-set` (eval + two RAG fixes)
+- Tests: 16 → 24
+- A real AAPL run costs about $0.07–0.09
+
+| Metric (20 AAPL FY2026 10-K questions) | Start | Now |
+| --- | --- | --- |
+| Facts surviving text cleaning | 75% | 100% |
+| hit@5 (search with the question) | 45% | 75% |
+| Facts reaching the LLM | 0% | 75% |
+
+## Problems and solutions
+
+Seven problems, in the order I found them.
+
+### 1. yfinance data drift: wrong metrics, no errors
+
+**What went wrong.** The analytics step reported revenue growth as `NaN`, and ROIC, P/S and interest coverage as empty for every stock. The pipeline still ran and produced a brief, so nothing looked broken.
+
+**Why.** yfinance changed in four ways since June:
+
+- It now returns five years of financials, with the oldest year blank (NaN). The growth calculation started from that blank year, so the result was NaN.
+- Equity was renamed from "Total Stockholder Equity" to "Stockholders Equity", so ROIC never found it.
+- The code had always used the wrong P/S key (`TrailingTwelveMonths` instead of `Trailing12Months`).
+- Interest expense is now reported as a positive number, but the code only accepted negative ones.
+
+**How it was found.** By running the data and analytics steps on live AAPL data and reading the output, not just checking that the run succeeded. All 16 unit tests passed, because they used hand-made sample data in the old format.
+
+**Fix.** Treat NaN as missing; look up equity under both names; use the correct P/S key; accept interest expense of either sign. Growth now always spans the latest three years, not the whole range.
+
+**Result.** AAPL revenue growth reads 7.7% (checked by hand: (478.8 / 383.3)^(1/3) − 1), ROIC 69.3%, P/S 10.7x.
+
+**Lesson.** Tests built on invented data can't catch drift in real data. Check real outputs, and treat free APIs as unstable.
+
+### 2. News sources failing silently
+
+**What went wrong.** The news feeding the sentiment step was a mix of untranslated, unrelated and fake items:
+
+- **Translation.** Chinese and Thai headlines reached the LLM untranslated.
+- **Sina (Chinese news).** When no headline mentioned the company, the code filled the gap with 5 random market headlines, so AAPL's "sentiment" came from Chinese property news.
+- **Settrade (Thai news).** For non-Thai stocks it returned a website menu link ("Investment news") as if it were an article.
+- **Tavily (English news).** It returned months-old earnings pages, quote pages, and entries from Tavily's own company directory, two of them unrelated firms that happen to be called "AAPL".
+
+**Why.** Every source caught its own errors and returned something, so nothing ever failed loudly. Google now serves a CAPTCHA page to scripted translation requests, and that error was swallowed. Sina's padding was a design choice that hid "no data". The Tavily search had no date limit and no news-only filter.
+
+**How it was found.** By printing the actual headlines and the translation result for each item, then probing each source directly (Google redirected to its "sorry" CAPTCHA page; the SET API returned 403).
+
+**Fix.** A MyMemory fallback when Google fails. Sina returns only company-related items and reports "no related news" otherwise. Settrade keeps only links tied to the ticker. Tavily searches news only, within the 30 days before `--date`, and drops undated results.
+
+**Result.** AAPL gets 8 recent, relevant English articles. Unrelated foreign news no longer reaches the sentiment step.
+
+**Lesson.** "No data" is better than wrong data. A component that hides its failures makes the whole system untrustworthy.
+
+### 3. A year-old 10-K inside a current report
+
+**What went wrong.** The first real AAPL brief quoted Services revenue of $109.2B and a 36.1% products margin. Those are fiscal 2025 figures, mixed in with fiscal 2026 prices and news, and nothing in the brief said so.
+
+**Why.** The pipeline downloaded the 10-K once (in June) and then only checked whether *any* index existed for the ticker, never whether it was current. It also stored the run date as the "filing date", so the index couldn't tell how old its filing was.
+
+**How it was found.** By checking figures in the real brief against Apple's results, then comparing the indexed filing with EDGAR's latest 10-K (filed 2026-11-03).
+
+**Fix.** Each run makes a free metadata call to EDGAR for the latest 10-K filed on or before `--date`. If its filing number differs from the indexed one, the index is rebuilt. The old index is only deleted after the new filing has downloaded. The real filing date goes into the index and into the prompt.
+
+**Result.** AAPL re-indexed to the November 2026 10-K. A `--date 2026-06-22` run correctly picks the October 2025 filing, so a backdated analysis can't see a filing from its future.
+
+**Lesson.** Every cache needs a way to know it is stale. In finance, every data source also needs an "as of" date, or backtests quietly use future information (lookahead bias).
+
+### 4. Text cleaning that invented numbers
+
+**What went wrong.** A quarter of the 10-K facts never made it into the search index. Worse, some numbers came out wrong but believable: Apple's products gross margin row, "39.3% 36.8% 37.2%", became "39. 2 %". That reads as 39.2%, but the true figure is 39.3%; the "2" came from 2024's 37.2%.
+
+**Why.** The HTML-to-text cleaner split the whole filing on every "." and threw away any piece shorter than 40 characters, to remove "table artifacts". A decimal point is a ".", so every decimal number was cut in two. Short pieces like "3% 36" were deleted, and what was left joined up into new numbers. It also left HTML codes such as `&#8217;` undecoded.
+
+**How it was found.** While writing the eval questions, I searched the cleaned text for known facts and saw "$ 85. The Company" where the filing says "$85.8 billion". The eval then measured it: only 75% of facts survived cleaning.
+
+**Fix.** A new cleaner that removes only what isn't content: script and style blocks, and the hidden inline-XBRL data block. It decodes every HTML code and never splits or drops text. Each index records a version number, so indexes built by the old cleaner are rebuilt automatically.
+
+**Result.** 100% of facts survive cleaning, and the margin row reads "39.3% 36.8% 37.2%". Four tests lock this in (`tests/test_sec_cleaning.py`).
+
+**Lesson.** In RAG, extraction is the foundation: no retrieval trick can recover text the cleaner destroyed. Read the extracted text by eye, and never delete content to make it look tidier.
+
+### 5. The LLM saw almost none of the 10-K
+
+**What went wrong.** Even after the cleaning fix, **0 of 20** checked facts reached the thesis agent. What it actually received was a balance-sheet fragment, two pieces of generic risk boilerplate, the forward-looking-statements disclaimer, and one revenue table without growth rates.
+
+**Why.** Three causes stacked up:
+
+1. **Vague queries.** Searches like "forward looking guidance outlook" match boilerplate that appears in every 10-K, not the facts a thesis needs.
+2. **Chunks too big.** 3,000-character chunks mixed several tables together. One chunk held 11 of the 20 facts, yet ranked only third for "net sales by product category": an embedding of mixed content matches no single topic well.
+3. **Too little context, badly chosen.** The thesis agent got only the top 5 chunks by score, each cut to 400 characters. Ranking by score let boilerplate that loosely matched several queries take every slot.
+
+**How it was found.** The eval's "reaches LLM" score was 0%. Printing the five excerpts showed it was real, not a bug in the eval.
+
+**Fix.** I tested one change at a time (an ablation):
+
+| Change | Facts reaching the LLM | Context tokens |
+| --- | --- | --- |
+| Original | 0/20 | ~500 |
+| Whole chunks instead of 400 chars | 1/20 | ~3,700 |
+| + Queries phrased like 10-K sections, one per thesis topic (5 chunks) | 5/20 | ~3,600 |
+| + Chunks 1,500 chars instead of 3,000 (8 chunks) | 10/20 | ~2,800 |
+| + 12 chunks, each query's best match first | 15/20 | ~4,200 |
+
+The queries use standard 10-K wording that fits any company, not wording from the eval questions. The eval and the thesis agent share one selection function (`retriever.select_context_chunks`), so the score always matches what the LLM sees.
+
+**Result.** 75% of facts reach the LLM, for about 4,200 tokens of filing context (~$0.01–0.02 extra per run). The product-sales table (iPhone, Services, Mac) is still missed.
+
+**Lesson.** Change one thing at a time to learn what actually helped: here, query wording and chunk size did nearly all the work. Because the settings were chosen on these same 20 questions, the 75% needs confirming on a held-out filing.
+
+### 6. The eval scored a stale index
+
+**What went wrong.** After switching to 1,500-character chunks, the eval reported only 30% of facts reaching the LLM, with ~8,800 tokens of context. Both numbers were wrong: it was still scoring the old 3,000-character index.
+
+**Why.** To avoid rebuilding its index on every run, the eval named its index after a fingerprint of the cleaned text. Changing the chunk size doesn't change the text, so the fingerprint stayed the same and the old index was reused: the very problem the fingerprint was meant to prevent.
+
+**How it was found.** The token count didn't add up: 8,755 tokens is 12 chunks of 3,000 characters, not 1,500. Comparing with the separate ablation script, which built fresh indexes, confirmed the mismatch.
+
+**Fix.** The fingerprint now covers everything that shapes the index: the cleaned text, chunk size, overlap and index version. Outdated eval indexes are deleted automatically.
+
+**Result.** The rerun matched the ablation exactly: 75% of facts reach the LLM, ~4,200 tokens.
+
+**Lesson.** Evals can be wrong too. Sanity-check the numbers around the score (token counts, chunk counts), and cross-check a surprising result with an independent method before believing it.
+
+### 7. Setup and repo problems
+
+Smaller issues, each easy to fix once spotted, but each would have tripped up anyone cloning the project.
+
+- **Folder not connected to GitHub.** The local copy was a ZIP download, so no change was tracked. *Fix:* linked the folder to the GitHub repo in place, then worked on branches with pull requests so each change is reviewed before it reaches `main`.
+- **Commits credited to nobody.** The earlier commits used git's placeholder author, so GitHub didn't count them as mine. *Fix:* set my GitHub username and private noreply email for this repo.
+- **Dashboard crashed on a fresh install.** `streamlit_app.py` imports plotly, but plotly was never listed as a dependency; it only worked before because it was installed by hand. *Fix:* added it to `pyproject.toml`.
+- **Crashes on Windows.** Printing ⚠ or Chinese text, or saving a report containing →, failed because Windows defaults to an old text encoding (cp1252). *Fix:* force UTF-8 for console output and report files.
+- **Generated data in git.** The ChromaDB vector store was committed and grew from 2.7 MB to 4.8 MB on one rebuild. *Fix:* removed from git and ignored; it rebuilds itself on first run.
+
+**Lesson.** A project isn't reproducible until a fresh clone installs and runs. Declare every dependency, keep secrets and generated files out of git, and test on the platform you actually use.
+
+## Learning outcomes
+
+The biggest lesson: passing tests and a clean run proved nothing. Every serious bug here was silent, and only measuring against known answers exposed it.
+
+| Lesson | Where it showed up | Takeaway |
+| --- | --- | --- |
+| Silent failures do more damage than crashes | NaN growth, empty ROIC, untranslated news, a stale 10-K: no errors, just wrong output | Check outputs, not just whether code runs. Prefer "no data" over wrong data, and log why. |
+| External data drifts | In 4 months yfinance renamed fields, padded years with NaN and flipped a sign | Test assumptions against real samples; treat free APIs as unstable. |
+| Measure before fixing | The eval found 0% of facts reached the LLM; nobody would have guessed | Build a small ground-truth set first; it turns opinions into numbers. |
+| Score each pipeline stage separately | Cleaning, retrieval and context failed for different reasons | A single end-to-end score hides where the loss is. |
+| Text extraction is the base of RAG | Splitting on "." turned 39.3% into a wrong but plausible number | Check extracted text by eye; never drop content to "clean" it. |
+| Ablation: change one thing at a time | Query wording 1 → 5 of 20; chunk size 5 → 10; more context 10 → 15 | Know which change earned the gain. |
+| Chunk size shapes embeddings | 3,000-char chunks mixing three tables matched no query well | Smaller, topic-coherent chunks; section-aware chunking is next. |
+| Ranking by score crowds in boilerplate | Generic risk text and disclaimers took the top 5 slots | Give each query a slot (round robin) so every topic is represented. |
+| Caches go stale | The pipeline kept a June 10-K; the eval once scored an old index | Version or fingerprint every cache by what built it. |
+| One source of truth for eval and production | Eval and thesis agent share the same selection code | An eval that copies production logic drifts from it. |
+| Don't overfit to your eval | Chunk settings were picked on the same 20 questions | Keep a held-out set (another company) to confirm gains. |
+| Point-in-time correctness | A past `--date` could see a later 10-K, and still sees today's yfinance data | Every source needs an "as of" date to avoid lookahead bias. |
+| Test cheaply first | `--mock-llm`, free EDGAR metadata calls, local embeddings | Spend API money only once the free checks pass. |
+| Repo hygiene | ZIP copy, placeholder author, undeclared plotly, committed vector DB | Clone, branch, PR; declare every dependency; never commit secrets or generated data. |
+
+## Open questions
+
+- [ ] Does 75% hold on a held-out filing from another company?
+- [ ] Why does the product-sales table (iPhone, Services, Mac) still miss every query?
+- [ ] Does more 10-K context actually make the brief better? Needs a real run and an answer-quality eval.
+- [ ] Would hybrid BM25 + vector search fix number-heavy tables that embeddings rank poorly?
+- [ ] Can I explain cosine similarity, chunk overlap and hit@k without notes?
