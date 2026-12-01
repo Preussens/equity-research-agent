@@ -90,6 +90,10 @@ def run_pipeline(ticker: str, analysis_date: str, output_path: str | None = None
     for i, qa in enumerate(qa_history, 1):
         print(f"  Pass {i}: {qa.get('verdict')} "
               f"(confidence: {qa.get('confidence', 0):.2f})")
+    if final_state.get("qa_status") == "passed":
+        print("  ✓ Brief approved by QA")
+    else:
+        print("  ⚠ Brief NOT approved by QA — a warning banner is at the top of the report")
 
     # Errors
     errors = final_state.get("errors", [])

@@ -32,7 +32,7 @@ from src.agents.evidence import format_metrics, format_news, format_price, forma
 from src.graph.state import ResearchState, QAVerdict
 from src.utils.llm import call_llm
 
-MAX_REVISIONS = 2  # After this many NEEDS_REVISION, force END regardless
+MAX_REVISIONS = 2  # Revision rounds allowed before the circuit breaker stops the loop
 
 # ---------------------------------------------------------------------------
 # Pydantic output model
@@ -222,27 +222,62 @@ def route_after_qa(state: ResearchState) -> str:
     Conditional edge function — called by LangGraph after the qa_agent node.
     Returns the name of the next node.
 
-    Circuit breaker: if revision_count has hit MAX_REVISIONS, force END
-    regardless of the verdict. This prevents infinite LLM loops.
+    revision_count = the number of NEEDS_REVISION verdicts so far. Revisions
+    already done = revision_count - 1, so another revision is allowed while
+    revision_count <= MAX_REVISIONS. With MAX_REVISIONS = 2 that is up to two
+    revision rounds (three QA passes) before the circuit breaker stops the loop.
+
+    Every path ends at finalize_report, which flags a brief QA never passed.
     """
     qa_history = state.get("qa_history", [])
     revision_count = state.get("revision_count", 0)
 
     if not qa_history:
-        return "writer_agent"  # Shouldn't happen, but safe default
+        return "finalize"  # Shouldn't happen; finalize flags it as unreviewed
 
     last_verdict = qa_history[-1].get("verdict", "NEEDS_REVISION")
 
-    # Circuit breaker: don't loop forever
-    if revision_count >= MAX_REVISIONS:
-        print(f"[router] Circuit breaker: {revision_count} revisions reached. "
-              f"Forcing END (last verdict: {last_verdict})")
-        return "END"
-
     if last_verdict == "PASS":
-        print(f"[router] QA PASSED — routing to END")
-        return "END"
+        print(f"[router] QA PASSED — finalizing")
+        return "finalize"
+
+    if revision_count > MAX_REVISIONS:
+        print(f"[router] Circuit breaker: {MAX_REVISIONS} revisions done and QA still "
+              f"fails — finalizing with a warning")
+        return "finalize"
+
+    print(f"[router] QA NEEDS_REVISION — revision {revision_count} of {MAX_REVISIONS}")
+    return "thesis_agent"
+
+
+def finalize_report(state: ResearchState) -> dict[str, Any]:
+    """
+    Last node. Records whether QA approved the brief, and if it did not, puts
+    a warning banner at the top of report_md so a rejected brief can never be
+    mistaken for an approved one (CLI output, saved file and dashboard alike).
+    """
+    qa_history = state.get("qa_history", [])
+    report_md = state.get("report_md") or ""
+    last = qa_history[-1] if qa_history else None
+
+    if last and last.get("verdict") == "PASS":
+        return {"qa_status": "passed"}
+
+    if last is None:
+        detail = "QA never reviewed it."
     else:
-        print(f"[router] QA NEEDS_REVISION — routing back to thesis_agent "
-              f"(revision {revision_count}/{MAX_REVISIONS})")
-        return "thesis_agent"
+        revisions = max(len(qa_history) - 1, 0)
+        detail = (f"It failed review after {revisions} revision(s) and was released "
+                  f"because the revision limit was reached.")
+    lines = [f"> **⚠ QA did not approve this brief.** {detail}"]
+    if last and last.get("failed_criteria"):
+        lines.append(f"> Failed criteria: {', '.join(last['failed_criteria'])}.")
+    if last and last.get("unsupported_numbers"):
+        lines.append(f"> Unsupported numbers: {'; '.join(last['unsupported_numbers'])}.")
+    lines.append("> Check its figures against the sources before relying on it.")
+
+    print(f"[finalize] QA did not approve the brief — warning banner added")
+    return {
+        "qa_status": "failed",
+        "report_md": "\n>\n".join(lines) + "\n\n" + report_md,
+    }

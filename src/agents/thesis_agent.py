@@ -92,15 +92,25 @@ def thesis_agent(state: ResearchState) -> dict[str, Any]:
     print(f"\n[thesis_agent] Forming thesis for {ticker} "
           f"(revision: {state.get('revision_count', 0)})")
 
-    # Include revision notes from previous QA pass if this is a revision
+    # On a revision, EDIT the previous thesis rather than writing a new one.
+    # Re-deriving from scratch let the rating flip (BUY -> HOLD in the 1 Dec
+    # run) when QA had only asked for a missing news theme.
+    previous_thesis = state.get("thesis_json") or {}
     revision_context = ""
-    if qa_history:
+    if qa_history and qa_history[-1].get("verdict") != "PASS":
         last_qa = qa_history[-1]
+        unsupported = last_qa.get("unsupported_numbers") or []
         revision_context = (
-            f"\n\n=== REVISION INSTRUCTIONS (from QA agent) ===\n"
-            f"{last_qa.get('revision_notes', '')}\n"
-            f"Failed criteria to address: {last_qa.get('failed_criteria', [])}\n"
-            f"===========================================\n"
+            f"\n\n=== REVISION REQUEST (from QA) ===\n"
+            f"Your previous thesis is below. Revise it to fix ONLY the issues QA "
+            f"raised, and keep everything else as it is. In particular, keep the "
+            f"recommendation and conviction unless a QA issue directly shows they "
+            f"are unsupported by the data.\n\n"
+            f"QA notes:\n{last_qa.get('revision_notes', '')}\n"
+            f"Failed criteria: {last_qa.get('failed_criteria', [])}\n"
+            + (f"Unsupported numbers to remove or source: {unsupported}\n" if unsupported else "")
+            + f"\nPrevious thesis:\n{json.dumps(previous_thesis, indent=2)}\n"
+            f"==================================\n"
         )
 
     # Format sentiment
@@ -124,10 +134,10 @@ def thesis_agent(state: ResearchState) -> dict[str, Any]:
         f"=== FINANCIAL METRICS (pre-computed) ===\n"
         f"{format_metrics(financial_metrics)}\n\n"
         f"=== NEWS SENTIMENT ===\n{sentiment_text}"
+        f"{sec_context}"
         f"{revision_context}\n\n"
-        f"{sec_context}\n\n"
-        f"Form a structured investment thesis for {ticker}."
-        
+        + (f"Return the revised thesis for {ticker}." if revision_context
+           else f"Form a structured investment thesis for {ticker}.")
     )
 
     result, tokens = call_llm(
@@ -152,9 +162,17 @@ def thesis_agent(state: ResearchState) -> dict[str, Any]:
           f"({result.conviction} conviction) | Tokens: {tokens}")
     print(f"[thesis_agent] Bull cases: {len(result.bull_case)} | "
           f"Bear cases: {len(result.bear_case)}")
-    print(f"[thesis_agent] Done.\n")
 
-    return {
-        "thesis_json": thesis_json,
-        "token_usage": token_usage,
-    }
+    update: dict[str, Any] = {"thesis_json": thesis_json, "token_usage": token_usage}
+
+    # A revision should not move the rating; record it if it does
+    before = (previous_thesis.get("recommendation"), previous_thesis.get("conviction"))
+    after = (result.recommendation, result.conviction)
+    if revision_context and before[0] and before != after:
+        note = (f"rating_changed_on_revision: {before[0]} ({before[1]}) -> "
+                f"{after[0]} ({after[1]})")
+        print(f"[thesis_agent] WARNING: {note}")
+        update["errors"] = list(state.get("errors", [])) + [note]
+
+    print(f"[thesis_agent] Done.\n")
+    return update

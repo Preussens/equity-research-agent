@@ -45,7 +45,7 @@ from src.agents.analytics_node import analytics_node
 from src.agents.sentiment_agent import sentiment_agent
 from src.agents.thesis_agent import thesis_agent
 from src.agents.writer_agent import writer_agent
-from src.agents.qa_agent import qa_agent, route_after_qa
+from src.agents.qa_agent import finalize_report, qa_agent, route_after_qa
 
 
 def build_pipeline(use_checkpointer: bool = True):
@@ -77,15 +77,18 @@ def build_pipeline(use_checkpointer: bool = True):
     builder.add_edge("thesis_agent", "writer_agent")
     builder.add_edge("writer_agent", "qa_agent")
 
+    builder.add_node("finalize_report", finalize_report)
+
     # --- Conditional edge: QA verdict drives routing ---
     builder.add_conditional_edges(
         "qa_agent",
         route_after_qa,
         {
-            "thesis_agent": "thesis_agent",  # revision loop back
-            "END": END,                       # pass or circuit breaker
+            "thesis_agent": "thesis_agent",     # revision loop back
+            "finalize": "finalize_report",      # pass or circuit breaker
         },
     )
+    builder.add_edge("finalize_report", END)
 
     # --- Compile ---
     checkpointer = MemorySaver() if use_checkpointer else None

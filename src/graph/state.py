@@ -56,6 +56,7 @@ class ResearchState(TypedDict):
     # ── QA loop ────────────────────────────────────────────────
     qa_history: list[QAVerdict]          # Full audit trail of every QA pass
     revision_count: int                  # How many NEEDS_REVISION verdicts so far
+    qa_status: Optional[str]             # "passed" | "failed" (set by finalize_report)
 
     # ── Observability ──────────────────────────────────────────
     token_usage: dict[str, int]          # Per-agent token counts
@@ -85,6 +86,7 @@ def make_initial_state(ticker: str, analysis_date: str) -> ResearchState:
         report_md=None,
         qa_history=[],
         revision_count=0,
+        qa_status=None,
         token_usage={},
         errors=[],
     )
