@@ -24,6 +24,7 @@ from typing import Any, Optional
 from pydantic import BaseModel, Field
 
 from src.graph.state import ResearchState
+from src.rag.retriever import context_text, select_context_chunks
 from src.utils.llm import call_llm
 
 
@@ -177,13 +178,15 @@ def thesis_agent(state: ResearchState) -> dict[str, Any]:
     # Format SEC chunks
     sec_context = ""
     if sec_chunks:
+        # Same selection the eval scores (eval/run_retrieval_eval.py):
+        # each query's best match first, whole chunks
         sec_text_parts = []
-        for i, chunk in enumerate(sec_chunks[:5], 1):  # top 5 most relevant
+        for i, chunk in enumerate(select_context_chunks(sec_chunks), 1):
             meta = chunk.get("metadata", {})
             sec_text_parts.append(
                 f"{i}. [{meta.get('section_hint', 'unknown')} | "
                 f"relevance: {chunk.get('relevance_score', 0):.3f}]\n"
-                f"{chunk['text'][:400]}..."
+                f"{context_text(chunk)}"
             )
         sec_context = (
             f"\n\n=== SEC FILING EXCERPTS ({meta.get('form_type', '10-K')}, "

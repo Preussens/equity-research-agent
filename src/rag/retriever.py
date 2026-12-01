@@ -42,14 +42,36 @@ CHROMA_DB_PATH.mkdir(parents=True, exist_ok=True)
 # How many chunks to retrieve per query
 DEFAULT_TOP_K = 3
 
-# Queries used to retrieve relevant SEC content for equity analysis
-ANALYSIS_QUERIES = [
+# Bump whenever text cleaning (sec_fetcher._clean_html) or chunking
+# (chunker.py) changes: indexes built with an older version are rebuilt.
+INDEX_VERSION = 3
+
+# Original generic queries (kept for comparison in the eval)
+LEGACY_ANALYSIS_QUERIES = [
     "revenue growth drivers and business segments",
     "risk factors competition regulatory",
     "management discussion operating results margins",
     "liquidity capital resources debt obligations",
     "forward looking guidance outlook",
 ]
+
+# Queries phrased the way 10-K MD&A and risk sections are written, one per
+# topic an equity thesis needs. Deliberately company-agnostic.
+ANALYSIS_QUERIES = [
+    "net sales by product category and change from prior year",
+    "net sales by reportable segment and geographic region",
+    "gross margin and gross margin percentage for products and services",
+    "operating expenses research and development selling general and administrative",
+    "factors that drove the increase or decrease in net sales",
+    "share repurchases and dividends returned to shareholders",
+    "liquidity cash marketable securities and debt",
+    "risk factors competition regulation international trade",
+]
+
+# What the thesis agent receives from the filing (see select_context_chunks).
+# 12 x 1500-char chunks ≈ 4.2K tokens; chosen with eval/ (15/20 facts reach it).
+CONTEXT_CHUNKS = 12         # chunks passed to the LLM
+CONTEXT_CHARS = None        # per-chunk character cap; None = whole chunk
 
 
 def get_collection(ticker: str) -> chromadb.Collection:
@@ -105,6 +127,7 @@ def index_chunks(ticker: str, chunks: list[dict]) -> int:
                 "form_type": c["form_type"],
                 "filing_date": c["filing_date"],
                 "accession_number": c.get("accession_number", ""),
+                "index_version": c.get("index_version", 1),
                 "section_hint": c["section_hint"],
                 "chunk_index": c["chunk_index"],
                 "char_start": c["char_start"],
@@ -162,7 +185,7 @@ def retrieve_relevant_chunks(
             metas = query_result.get("metadatas", [[]])[0]
             distances = query_result.get("distances", [[]])[0]
 
-            for doc, meta, dist in zip(docs, metas, distances):
+            for rank, (doc, meta, dist) in enumerate(zip(docs, metas, distances)):
                 chunk_id = f"{meta.get('ticker')}_{meta.get('form_type')}_{meta.get('chunk_index')}"
                 if chunk_id not in seen_ids:
                     seen_ids.add(chunk_id)
@@ -170,6 +193,8 @@ def retrieve_relevant_chunks(
                         "text": doc,
                         "metadata": meta,
                         "relevance_score": round(1 - dist, 4),  # cosine: lower dist = more relevant
+                        "query": query,
+                        "query_rank": rank,  # 0 = this query's best match
                     })
 
         except Exception as e:
@@ -183,6 +208,30 @@ def retrieve_relevant_chunks(
           f"across {len(queries)} queries")
 
     return results
+
+
+def select_context_chunks(
+    chunks: list[dict],
+    max_chunks: int = CONTEXT_CHUNKS,
+    round_robin: bool = True,
+) -> list[dict]:
+    """
+    Choose which retrieved chunks go to the LLM.
+
+    round_robin=True takes each query's best match first, then each query's
+    second-best, and so on, so every topic gets represented. Ranking purely by
+    similarity score (round_robin=False) lets generic boilerplate that scores
+    well on several queries crowd out specific sections.
+    """
+    if not round_robin:
+        return sorted(chunks, key=lambda c: c["relevance_score"], reverse=True)[:max_chunks]
+    ordered = sorted(chunks, key=lambda c: (c.get("query_rank", 0), -c["relevance_score"]))
+    return ordered[:max_chunks]
+
+
+def context_text(chunk: dict, max_chars: Optional[int] = CONTEXT_CHARS) -> str:
+    """The part of a chunk's text the LLM sees."""
+    return chunk["text"] if max_chars is None else chunk["text"][:max_chars]
 
 
 def is_indexed(ticker: str) -> bool:
@@ -209,6 +258,8 @@ def indexed_filing(ticker: str) -> Optional[dict]:
             "accession_number": meta.get("accession_number", ""),
             "filing_date": meta.get("filing_date", ""),
             "form_type": meta.get("form_type", ""),
+            # Indexes from before version tracking count as v1
+            "index_version": meta.get("index_version", 1),
         }
     except Exception:
         return None

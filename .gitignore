@@ -31,3 +31,6 @@ data/mock_llm/
 
 # Vector store — rebuilt automatically from SEC EDGAR on first run
 data/chroma_db/
+
+# Eval run outputs (baseline_*.json is committed)
+eval/results/latest_*.json

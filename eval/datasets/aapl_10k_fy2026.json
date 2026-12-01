@@ -1,0 +1,152 @@
+{
+  "name": "aapl_10k_fy2026",
+  "description": "Questions answerable from Apple's FY2026 Form 10-K. 'evidence' is a verbatim quote from the filing (compared after eval.filing_text.normalise) and is what a retrieved chunk must contain to count as a hit. Answers verified against the filing text by hand.",
+  "ticker": "AAPL",
+  "cik": "0000320193",
+  "accession_number": "0000320193-26-000026",
+  "form_type": "10-K",
+  "filing_date": "2026-11-03",
+  "source_url": "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm",
+  "items": [
+    {
+      "id": "q01",
+      "question": "What were Apple's total net sales in fiscal 2026?",
+      "answer": "$478,834 million, up 15% from $416,161 million in fiscal 2025",
+      "evidence": "total net sales $478,834 15% $416,161",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q02",
+      "question": "How much revenue did iPhone generate in fiscal 2026 and how fast did it grow?",
+      "answer": "$254,098 million, up 21%",
+      "evidence": "iphone $254,098 21%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q03",
+      "question": "What were Services net sales in fiscal 2026?",
+      "answer": "$123,301 million, up 13%",
+      "evidence": "services (1) 123,301 13%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q04",
+      "question": "What were Mac net sales in fiscal 2026?",
+      "answer": "$37,929 million, up 13%",
+      "evidence": "mac 37,929 13%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q05",
+      "question": "How did Wearables, Home and Accessories net sales change in fiscal 2026?",
+      "answer": "Roughly flat: $35,577 million vs $35,686 million in fiscal 2025",
+      "evidence": "wearables, home and accessories 35,577 - % 35,686",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q06",
+      "question": "What were net sales in the Americas segment in fiscal 2026?",
+      "answer": "$198,083 million, up 11%",
+      "evidence": "americas $198,083 11%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q07",
+      "question": "How much did Greater China net sales grow in fiscal 2026?",
+      "answer": "Up 28% to $82,378 million, after a 4% decline in fiscal 2025",
+      "evidence": "greater china 82,378 28% 64,377 (4)%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q08",
+      "question": "Why did Greater China net sales increase in fiscal 2026?",
+      "answer": "Primarily higher net sales of iPhone and Mac",
+      "evidence": "greater china net sales increased during 2026 compared to 2025 primarily due to higher net sales of iphone and mac",
+      "type": "qualitative"
+    },
+    {
+      "id": "q09",
+      "question": "Why did Services net sales increase in fiscal 2026?",
+      "answer": "Primarily higher net sales from advertising and cloud services",
+      "evidence": "services net sales increased during 2026 compared to 2025 primarily due to higher net sales from advertising and cloud services",
+      "type": "qualitative"
+    },
+    {
+      "id": "q10",
+      "question": "What was Apple's Products gross margin percentage in fiscal 2026?",
+      "answer": "39.3% (36.8% in fiscal 2025)",
+      "evidence": "gross margin percentage: products 39.3% 36.8% 37.2%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q11",
+      "question": "What was Apple's Services gross margin percentage in fiscal 2026?",
+      "answer": "76.2% (75.4% in fiscal 2025)",
+      "evidence": "services 76.2% 75.4% 73.9%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q12",
+      "question": "What was Apple's total gross margin percentage in fiscal 2026?",
+      "answer": "48.8% (46.9% in fiscal 2025)",
+      "evidence": "total gross margin percentage 48.8% 46.9%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q13",
+      "question": "Why did Services gross margin increase in fiscal 2026?",
+      "answer": "Higher Services net sales and a different mix of services, partially offset by higher costs",
+      "evidence": "services gross margin increased during 2026 compared to 2025 primarily due to higher services net sales and a different mix of services",
+      "type": "qualitative"
+    },
+    {
+      "id": "q14",
+      "question": "How much did Apple spend on research and development in fiscal 2026?",
+      "answer": "$45,765 million, up 32%",
+      "evidence": "research and development $45,765 32%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q15",
+      "question": "Why did R&D expense increase in fiscal 2026?",
+      "answer": "Higher infrastructure-related costs, including investments in artificial intelligence, and headcount-related expenses",
+      "evidence": "r&d expense increased during 2026 compared to 2025 primarily due to higher infrastructure-related costs, including investments in artificial intelligence",
+      "type": "qualitative"
+    },
+    {
+      "id": "q16",
+      "question": "What were Apple's total operating expenses in fiscal 2026?",
+      "answer": "$75,539 million, up 22%",
+      "evidence": "total operating expenses $75,539 22%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q17",
+      "question": "How many shares did Apple repurchase in fiscal 2026, and for how much?",
+      "answer": "297 million shares for $85.8 billion",
+      "evidence": "repurchased 297 million shares of its common stock for $85.8 billion",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q18",
+      "question": "How much did Apple pay in dividends and dividend equivalents in fiscal 2026?",
+      "answer": "$15.7 billion",
+      "evidence": "paid dividends and dividend equivalents of $15.7 billion",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q19",
+      "question": "How many full-time equivalent employees did Apple have at fiscal year end 2026?",
+      "answer": "Approximately 167,000",
+      "evidence": "approximately 167,000 full-time equivalent employees",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q20",
+      "question": "How does Apple describe the risk from restrictions on international trade such as tariffs?",
+      "answer": "Tariffs and other controls on imports or exports of goods, technologies (including AI) or data can materially adversely affect the business",
+      "evidence": "restrictions on international trade, such as tariffs and other controls on imports or exports of goods",
+      "type": "qualitative"
+    }
+  ]
+}
