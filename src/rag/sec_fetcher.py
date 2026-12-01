@@ -118,6 +118,12 @@ def fetch_filing_text(cik: str, accession_number: str) -> Optional[str]:
       2. Find the main 10-K .htm document (strip /ix?doc= XBRL wrapper)
       3. Download and clean the HTML
     """
+    html = fetch_filing_html(cik, accession_number)
+    return _clean_html(html) if html else None
+
+
+def fetch_filing_html(cik: str, accession_number: str) -> Optional[str]:
+    """Download the primary document of a filing as raw HTML (steps 1-2 above)."""
     try:
         acc_clean = accession_number.replace("-", "")
         cik_int = int(cik)
@@ -175,10 +181,10 @@ def fetch_filing_text(cik: str, accession_number: str) -> Optional[str]:
         with urllib.request.urlopen(req, timeout=60) as resp:
             html = resp.read().decode("utf-8", errors="ignore")
 
-        return _clean_html(html)
+        return html
 
     except Exception as e:
-        print(f"[sec_fetcher] Failed to fetch filing text: {e}")
+        print(f"[sec_fetcher] Failed to fetch filing: {e}")
         return None
 
 
