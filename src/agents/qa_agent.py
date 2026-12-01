@@ -28,6 +28,7 @@ from __future__ import annotations
 from typing import Any
 from pydantic import BaseModel, Field
 
+from src.agents.evidence import format_metrics, format_news, format_price, format_sec_excerpts
 from src.graph.state import ResearchState, QAVerdict
 from src.utils.llm import call_llm
 
@@ -69,12 +70,35 @@ class QAOutput(BaseModel):
             "If verdict is PASS: empty string."
         )
     )
+    unsupported_numbers: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Every number in the brief that does not appear in any SOURCE section "
+            "and is not correct simple arithmetic on source numbers, quoted as it "
+            "appears in the brief with a few words of context. Empty if none."
+        ),
+    )
 
 
 SYSTEM_PROMPT = f"""You are a senior research editor reviewing an equity research brief.
 
 Evaluate the brief against these criteria:
 {chr(10).join(f'  - {c}' for c in QA_CRITERIA)}
+
+You are given the brief and every SOURCE the analysts worked from: price data,
+the computed financial metrics, the news articles, the news sentiment summary,
+the SEC filing excerpts, and the structured thesis.
+
+How to judge no_invented_numbers:
+- Check EVERY number in the brief (prices, %, $ amounts, multiples, counts, dates).
+- A number is supported if it appears in any SOURCE section, allowing for
+  rounding and unit changes ($45,765 million = $45.8B; 0.2638 = 26.4%).
+- A number is also supported if it is correct simple arithmetic on source
+  numbers (a difference, ratio or % change). Check the arithmetic.
+- Anything else is unsupported, however plausible, including facts the
+  writer may know from memory. List each one in unsupported_numbers.
+- The structured thesis is itself written by an LLM: a number that appears
+  only in the thesis, and in no other source, is unsupported.
 
 Rules:
 - verdict must be exactly 'PASS' or 'NEEDS_REVISION'
@@ -98,6 +122,9 @@ def qa_agent(state: ResearchState) -> dict[str, Any]:
     thesis_json = state.get("thesis_json") or {}
     financial_metrics = state.get("financial_metrics") or {}
     sentiment_result = state.get("sentiment_result") or {}
+    price_data = state.get("price_data") or {}
+    news_items = state.get("news_items") or []
+    sec_chunks = state.get("sec_chunks") or []
     revision_count = state.get("revision_count", 0)
     qa_history = list(state.get("qa_history", []))
     token_usage = dict(state.get("token_usage", {}))
@@ -115,6 +142,7 @@ def qa_agent(state: ResearchState) -> dict[str, Any]:
             "failed_criteria": ["no_report_generated"],
             "revision_notes": "No report was written. Writer agent must produce report_md.",
             "passed_criteria": [],
+            "unsupported_numbers": [],
         }
         qa_history.append(verdict_obj)
         return {
@@ -123,24 +151,28 @@ def qa_agent(state: ResearchState) -> dict[str, Any]:
             "token_usage": token_usage,
         }
 
-    # Format data for QA prompt
+    # QA must see every source the thesis/writer saw, formatted identically
+    # (src/agents/evidence.py) — otherwise real filing/news figures look
+    # invented, and genuine inventions can't be told apart from them.
     import json
+    sec_excerpts = format_sec_excerpts(sec_chunks) or "=== SEC FILING EXCERPTS ===\nNone."
     user_message = (
-        f"Review this equity research brief for {ticker}.\n\n"
+        f"Review this equity research brief for {ticker} "
+        f"(analysis date {state.get('analysis_date', 'unknown')}).\n\n"
         f"=== RESEARCH BRIEF (to evaluate) ===\n"
         f"{report_md}\n\n"
-        f"=== STRUCTURED THESIS (source of truth) ===\n"
-        f"{json.dumps(thesis_json, indent=2)}\n\n"
-        f"=== FINANCIAL METRICS PROVIDED TO WRITER ===\n"
-        f"P/E: {financial_metrics.get('pe_ratio', 'N/A')}x | "
-        f"P/B: {financial_metrics.get('pb_ratio', 'N/A')}x | "
-        f"Net margin: {_pct(financial_metrics.get('net_margin'))} | "
-        f"ROE: {_pct(financial_metrics.get('roe'))} | "
-        f"Revenue CAGR (3Y): {_pct(financial_metrics.get('revenue_cagr_3y'))}\n"
-        f"Data quality flags: {financial_metrics.get('data_quality_flags', [])}\n\n"
-        f"=== NEWS SENTIMENT ===\n"
+        f"##### SOURCES #####\n\n"
+        f"=== SOURCE: PRICE DATA ===\n{format_price(price_data)}\n\n"
+        f"=== SOURCE: FINANCIAL METRICS (computed in Python) ===\n"
+        f"{format_metrics(financial_metrics)}\n\n"
+        f"=== SOURCE: NEWS SENTIMENT SUMMARY ===\n"
         f"Signal: {sentiment_result.get('signal', 'N/A')} | "
-        f"Themes: {', '.join(sentiment_result.get('key_themes', []))}\n\n"
+        f"Themes: {', '.join(sentiment_result.get('key_themes', []))}\n"
+        f"Notable news: {'; '.join(sentiment_result.get('notable_items', []))}\n\n"
+        f"=== SOURCE: NEWS ARTICLES ===\n{format_news(news_items)}\n\n"
+        f"SOURCE: {sec_excerpts}\n\n"
+        f"=== STRUCTURED THESIS (LLM-written; not a source of numbers) ===\n"
+        f"{json.dumps(thesis_json, indent=2)}\n\n"
         f"Evaluate the brief against the criteria and return a structured verdict."
     )
 
@@ -159,6 +191,7 @@ def qa_agent(state: ResearchState) -> dict[str, Any]:
         "failed_criteria": result.failed_criteria,
         "revision_notes": result.revision_notes,
         "passed_criteria": result.passed_criteria,
+        "unsupported_numbers": result.unsupported_numbers,
     }
 
     qa_history.append(verdict_obj)
@@ -169,6 +202,8 @@ def qa_agent(state: ResearchState) -> dict[str, Any]:
           f"Confidence: {result.confidence:.2f} | "
           f"Tokens: {tokens}")
     print(f"[qa_agent] Passed: {result.passed_criteria}")
+    if result.unsupported_numbers:
+        print(f"[qa_agent] Unsupported numbers: {result.unsupported_numbers}")
     if result.failed_criteria:
         print(f"[qa_agent] Failed: {result.failed_criteria}")
         print(f"[qa_agent] Notes: {result.revision_notes[:200]}")
@@ -210,9 +245,3 @@ def route_after_qa(state: ResearchState) -> str:
         print(f"[router] QA NEEDS_REVISION — routing back to thesis_agent "
               f"(revision {revision_count}/{MAX_REVISIONS})")
         return "thesis_agent"
-
-
-def _pct(v) -> str:
-    if v is None:
-        return "N/A"
-    return f"{v * 100:.1f}%"

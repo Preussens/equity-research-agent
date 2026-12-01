@@ -20,6 +20,7 @@ class QAVerdict(TypedDict):
     passed_criteria: list[str]
     failed_criteria: list[str]
     revision_notes: str
+    unsupported_numbers: list[str]  # Brief's numbers found in no source
 
 
 # ─────────────────────────────────────────────

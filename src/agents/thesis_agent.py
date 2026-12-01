@@ -24,7 +24,7 @@ from typing import Any, Optional
 from pydantic import BaseModel, Field
 
 from src.graph.state import ResearchState
-from src.rag.retriever import context_text, select_context_chunks
+from src.agents.evidence import format_metrics, format_price, format_sec_excerpts
 from src.utils.llm import call_llm
 
 
@@ -77,59 +77,6 @@ Critical rules:
 """
 
 
-def _format_metrics(metrics: dict) -> str:
-    """Format FinancialMetrics dict as a readable section for the LLM prompt."""
-    if not metrics:
-        return "No financial metrics available."
-
-    lines = []
-    lines.append("=== VALUATION ===")
-    lines.append(f"P/E ratio:     {_fmt(metrics.get('pe_ratio'))}x")
-    lines.append(f"P/B ratio:     {_fmt(metrics.get('pb_ratio'))}x")
-    lines.append(f"EV/EBITDA:     {_fmt(metrics.get('ev_ebitda'))}x")
-    lines.append(f"P/S ratio:     {_fmt(metrics.get('ps_ratio'))}x")
-
-    lines.append("\n=== PROFITABILITY ===")
-    lines.append(f"Gross margin:  {_pct(metrics.get('gross_margin'))}")
-    lines.append(f"Operating margin: {_pct(metrics.get('operating_margin'))}")
-    lines.append(f"Net margin:    {_pct(metrics.get('net_margin'))}")
-    lines.append(f"ROE:           {_pct(metrics.get('roe'))}")
-    lines.append(f"ROA:           {_pct(metrics.get('roa'))}")
-    lines.append(f"ROIC:          {_pct(metrics.get('roic'))}")
-
-    lines.append("\n=== GROWTH ===")
-    lines.append(f"Revenue CAGR (3Y):  {_pct(metrics.get('revenue_cagr_3y'))}")
-    lines.append(f"Earnings CAGR (3Y): {_pct(metrics.get('earnings_cagr_3y'))}")
-    lines.append(f"Gross margin trend: {metrics.get('gross_margin_trend', 'N/A')}")
-
-    lines.append("\n=== SOLVENCY ===")
-    lines.append(f"Debt/Equity:   {_fmt(metrics.get('debt_to_equity'))}x")
-    lines.append(f"Current ratio: {_fmt(metrics.get('current_ratio'))}x")
-    lines.append(f"Interest coverage: {_fmt(metrics.get('interest_coverage'))}x")
-
-    lines.append("\n=== CASH FLOW ===")
-    lines.append(f"FCF yield:     {_pct(metrics.get('fcf_yield'))}")
-    lines.append(f"CapEx/Revenue: {_pct(metrics.get('capex_to_revenue'))}")
-
-    flags = metrics.get("data_quality_flags", [])
-    if flags:
-        lines.append(f"\n⚠ DATA QUALITY FLAGS: {', '.join(flags)}")
-
-    return "\n".join(lines)
-
-
-def _fmt(v) -> str:
-    if v is None:
-        return "N/A"
-    return f"{v:.2f}"
-
-
-def _pct(v) -> str:
-    if v is None:
-        return "N/A"
-    return f"{v * 100:.1f}%"
-
-
 def thesis_agent(state: ResearchState) -> dict[str, Any]:
     """
     LangGraph node: synthesise financial metrics and sentiment into a thesis.
@@ -165,41 +112,17 @@ def thesis_agent(state: ResearchState) -> dict[str, Any]:
         f"Language coverage: {sentiment_result.get('language_coverage', {})}"
     )
 
-    # Format price context
-    price_text = (
-        f"Current price: {price_data.get('current_price', 'N/A')} "
-        f"{price_data.get('currency', 'USD')}\n"
-        f"52W high: {price_data.get('price_52w_high', 'N/A')} | "
-        f"52W low: {price_data.get('price_52w_low', 'N/A')}\n"
-        f"Market cap: {price_data.get('market_cap', 'N/A')}\n"
-        f"Beta: {price_data.get('beta', 'N/A')}"
-    )
-
-    # Format SEC chunks
-    sec_context = ""
-    if sec_chunks:
-        # Same selection the eval scores (eval/run_retrieval_eval.py):
-        # each query's best match first, whole chunks
-        sec_text_parts = []
-        for i, chunk in enumerate(select_context_chunks(sec_chunks), 1):
-            meta = chunk.get("metadata", {})
-            sec_text_parts.append(
-                f"{i}. [{meta.get('section_hint', 'unknown')} | "
-                f"relevance: {chunk.get('relevance_score', 0):.3f}]\n"
-                f"{context_text(chunk)}"
-            )
-        sec_context = (
-            f"\n\n=== SEC FILING EXCERPTS ({meta.get('form_type', '10-K')}, "
-            f"filed {meta.get('filing_date') or 'unknown date'}) ===\n"
-            + "\n\n".join(sec_text_parts)
-        )
+    # Same formatting QA uses to check the brief (src/agents/evidence.py)
+    price_text = format_price(price_data)
+    sec_excerpts = format_sec_excerpts(sec_chunks)
+    sec_context = f"\n\n{sec_excerpts}" if sec_excerpts else ""
 
     user_message = (
         f"Company: {ticker}\n"
         f"Analysis date: {state['analysis_date']}\n\n"
         f"=== PRICE DATA ===\n{price_text}\n\n"
         f"=== FINANCIAL METRICS (pre-computed) ===\n"
-        f"{_format_metrics(financial_metrics)}\n\n"
+        f"{format_metrics(financial_metrics)}\n\n"
         f"=== NEWS SENTIMENT ===\n{sentiment_text}"
         f"{revision_context}\n\n"
         f"{sec_context}\n\n"

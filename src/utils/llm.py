@@ -50,6 +50,7 @@ _MOCK_VALUES = {
     "confidence": 0.5,
     "revision_notes": "",
     "failed_criteria": [],
+    "unsupported_numbers": [],
 }
 
 
