@@ -73,9 +73,10 @@ class QAOutput(BaseModel):
     unsupported_numbers: list[str] = Field(
         default_factory=list,
         description=(
-            "Every number in the brief that does not appear in any SOURCE section "
-            "and is not correct simple arithmetic on source numbers, quoted as it "
-            "appears in the brief with a few words of context. Empty if none."
+            "ONLY the numbers you judged unsupported: each one quoted as it "
+            "appears in the brief, with a few words of context. Do not list "
+            "numbers you checked and found supported, and do not write your "
+            "reasoning here (use revision_notes). Empty list if none."
         ),
     )
 
