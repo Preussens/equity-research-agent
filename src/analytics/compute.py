@@ -66,10 +66,21 @@ def _extract_series(records: list[dict], field: str) -> list[Optional[float]]:
             result.append(None)
         else:
             try:
-                result.append(float(val))
+                f = float(val)
+                # yfinance pads missing years with NaN — treat as missing
+                result.append(None if math.isnan(f) else f)
             except (TypeError, ValueError):
                 result.append(None)
     return result
+
+
+def _first_series(records: list[dict], *fields: str) -> list[Optional[float]]:
+    """Return the series for the first field name present (yfinance renames line items)."""
+    for field in fields:
+        series = _extract_series(records, field)
+        if any(v is not None for v in series):
+            return series
+    return []
 
 
 def _margin_trend(margins: list[Optional[float]]) -> str:
@@ -124,7 +135,10 @@ def compute_financial_metrics(raw_financials: dict[str, Any]) -> dict:
     pe_ratio = info.get("trailingPE") or info.get("forwardPE")
     pb_ratio = info.get("priceToBook")
     ev_ebitda = info.get("enterpriseToEbitda")
-    ps_ratio = info.get("priceToSalesTrailingTwelveMonths")
+    ps_ratio = (
+        info.get("priceToSalesTrailing12Months")
+        or info.get("priceToSalesTrailingTwelveMonths")
+    )
 
     if ev_ebitda is None:
         flags.append("missing_ev_ebitda")
@@ -144,7 +158,9 @@ def compute_financial_metrics(raw_financials: dict[str, Any]) -> dict:
         # NOPAT = Operating Income * (1 - tax rate)
         op_income_series = _extract_series(income, "Operating Income")
         tax_rate = info.get("effectiveTaxRate") or 0.21  # US default
-        invested_cap_series = _extract_series(balance, "Total Stockholder Equity")
+        invested_cap_series = _first_series(
+            balance, "Stockholders Equity", "Total Stockholder Equity"
+        )
         debt_series = _extract_series(balance, "Long Term Debt")
 
         if op_income_series and invested_cap_series:
@@ -168,29 +184,28 @@ def compute_financial_metrics(raw_financials: dict[str, Any]) -> dict:
         eps_series = _extract_series(income, "Net Income")
         gm_series = []
 
-        for row in income:
-            rev = row.get("Total Revenue")
-            cogs = row.get("Cost Of Revenue")
-            if rev and cogs:
-                try:
-                    gm_series.append((float(rev) - float(cogs)) / float(rev))
-                except Exception:
-                    gm_series.append(None)
+        cogs_series = _extract_series(income, "Cost Of Revenue")
+        for rev, cogs in zip(rev_series, cogs_series):
+            if rev and cogs is not None:
+                gm_series.append((rev - cogs) / rev)
             else:
                 gm_series.append(None)
 
         years_available = len([r for r in rev_series if r is not None])
         if years_available >= 2:
-            # oldest to newest
+            # oldest to newest. Span at most 3 years ending at the newest
+            # period (yfinance may return 4-5 annual periods).
             rev_valid = [r for r in reversed(rev_series) if r is not None]
             if len(rev_valid) >= 2:
                 years = min(3, len(rev_valid) - 1)
-                revenue_cagr_3y = _cagr(rev_valid[0], rev_valid[-1], years)
+                revenue_cagr_3y = _cagr(rev_valid[-(years + 1)], rev_valid[-1], years)
 
             eps_valid = [e for e in reversed(eps_series) if e is not None]
-            if len(eps_valid) >= 2 and eps_valid[0] > 0:
+            if len(eps_valid) >= 2:
                 years = min(3, len(eps_valid) - 1)
-                earnings_cagr_3y = _cagr(eps_valid[0], eps_valid[-1], years)
+                start = eps_valid[-(years + 1)]
+                if start > 0:
+                    earnings_cagr_3y = _cagr(start, eps_valid[-1], years)
 
             gross_margin_trend_val = _margin_trend(gm_series)
         else:
@@ -214,7 +229,8 @@ def compute_financial_metrics(raw_financials: dict[str, Any]) -> dict:
         if op_income_series and interest_series:
             op = op_income_series[0]
             interest = interest_series[0]
-            if interest and interest < 0:  # yfinance reports interest as negative
+            # Sign convention varies across yfinance versions (now positive)
+            if op is not None and interest:
                 interest_coverage = _safe_div(op, abs(interest))
 
     # ------------------------------------------------------------------

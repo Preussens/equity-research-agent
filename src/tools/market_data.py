@@ -21,11 +21,14 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Optional
 
 import yfinance as yf
+
+# How far back before analysis_date to look for English news
+NEWS_LOOKBACK_DAYS = 30
 
 CACHE_DIR = Path(__file__).parent.parent.parent / "data" / "cache"
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -210,16 +213,32 @@ def fetch_english_news(
         from tavily import TavilyClient
         client = TavilyClient(api_key=api_key)
 
-        query = f"{company_name} {ticker} financial news earnings"
+        # News articles only (not quote/financials pages), published in the
+        # NEWS_LOOKBACK_DAYS before analysis_date — so --date backtests also
+        # get news from that period rather than whatever is newest.
+        end = datetime.strptime(analysis_date, "%Y-%m-%d").date()
+        start = end - timedelta(days=NEWS_LOOKBACK_DAYS)
+
+        query = f"{company_name} ({ticker}) stock news"
         response = client.search(
             query=query,
+            topic="news",
+            start_date=start.isoformat(),
+            end_date=end.isoformat(),
             search_depth="advanced",
-            max_results=max_results,
+            # Over-fetch (same credit cost per search) since undated
+            # results are filtered out below; trimmed to max_results.
+            max_results=min(max_results * 2, 20),
             include_answer=False,
         )
 
         items = []
         for r in response.get("results", []):
+            # Real articles carry a publish date. Undated results are Tavily's
+            # own company-directory entries (tavily.com/knowledge/...), which
+            # often describe unrelated firms with similar names — skip them.
+            if not r.get("published_date"):
+                continue
             items.append({
                 "title": r.get("title", ""),
                 "summary": r.get("content", "")[:500],
@@ -230,9 +249,11 @@ def fetch_english_news(
                 "translated": False,
             })
 
+        items = items[:max_results]
         _cache_set(cache_key, items)
         return items
 
     except Exception as e:
         # Non-fatal: pipeline continues without news
+        print(f"[market_data] Tavily search failed: {e}")
         return []

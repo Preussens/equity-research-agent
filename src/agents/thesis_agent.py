@@ -186,7 +186,8 @@ def thesis_agent(state: ResearchState) -> dict[str, Any]:
                 f"{chunk['text'][:400]}..."
             )
         sec_context = (
-            f"\n\n=== SEC FILING EXCERPTS ({meta.get('form_type', '10-K')}) ===\n"
+            f"\n\n=== SEC FILING EXCERPTS ({meta.get('form_type', '10-K')}, "
+            f"filed {meta.get('filing_date') or 'unknown date'}) ===\n"
             + "\n\n".join(sec_text_parts)
         )
 

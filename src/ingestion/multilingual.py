@@ -77,28 +77,24 @@ def fetch_mandarin_news(
 
         all_items = data.get("result", {}).get("data", [])
 
-        # Filter by keyword relevance — company name or ticker in title/intro
+        # Keep only items that mention the company name or ticker. Never pad
+        # with unrelated headlines — that would pollute the sentiment signal.
         keywords = _build_keywords(ticker, company_name)
-        matched = []
-        unmatched = []
+        matched = [
+            item for item in all_items
+            if any(
+                kw.lower() in (item.get("title", "") + " " + item.get("intro", "")).lower()
+                for kw in keywords
+            )
+        ]
 
-        for item in all_items:
-            title = item.get("title", "")
-            intro = item.get("intro", "")
-            text = (title + " " + intro).lower()
-
-            if any(kw.lower() in text for kw in keywords):
-                matched.append(item)
-            else:
-                unmatched.append(item)
-
-        # Use matched items first, fall back to recent unmatched if needed
-        candidates = matched[:max_results]
-        if len(candidates) < max_results:
-            candidates += unmatched[: max_results - len(candidates)]
+        if not matched:
+            print(f"[multilingual] Sina Finance: no related news for "
+                  f"'{company_name or ticker}' (scanned {len(all_items)} headlines)")
+            return []
 
         result = []
-        for item in candidates[:max_results]:
+        for item in matched[:max_results]:
             ctime = item.get("ctime", "")
             pub_date = _unix_to_date(ctime) if ctime else analysis_date
 
@@ -112,8 +108,8 @@ def fetch_mandarin_news(
                 "translated": False,
             })
 
-        print(f"[multilingual] Sina Finance: {len(result)} items "
-              f"({len(matched)} keyword-matched) for '{company_name or ticker}'")
+        print(f"[multilingual] Sina Finance: {len(result)} related items "
+              f"for '{company_name or ticker}'")
         return result
 
     except Exception as e:
@@ -271,9 +267,16 @@ def _fetch_settrade_news(symbol: str, max_results: int) -> list[dict]:
         )
         matches = pattern.findall(html)
 
-        for url_path, title in matches[:max_results]:
+        for url_path, title in matches:
+            if len(items) >= max_results:
+                break
             title_clean = re.sub(r"\s+", " ", title).strip()
-            if len(title_clean) > 10:
+            # Skip site-navigation links: keep only items tied to this symbol
+            relevant = (
+                f"symbol={symbol}".lower() in url_path.lower()
+                or symbol.lower() in title_clean.lower()
+            )
+            if len(title_clean) > 10 and relevant:
                 full_url = (
                     url_path if url_path.startswith("http")
                     else f"https://www.settrade.com{url_path}"
@@ -310,9 +313,27 @@ def translate_to_english(text: str, source_lang: str) -> tuple[str, bool]:
     try:
         from deep_translator import GoogleTranslator
         translated = GoogleTranslator(source=source_lang, target="en").translate(text)
-        return translated or text, True
+        if translated:
+            return translated, True
     except Exception:
-        return text, False
+        pass
+
+    # Fallback: Google's unofficial endpoint frequently rate-limits / CAPTCHAs
+    # scripted traffic. MyMemory is free and keyless (lower quality).
+    try:
+        from deep_translator import MyMemoryTranslator
+        mm_lang = _MYMEMORY_LANGS.get(source_lang, source_lang)
+        translated = MyMemoryTranslator(source=mm_lang, target="en-GB").translate(text)
+        if translated:
+            return translated, True
+    except Exception:
+        pass
+
+    return text, False
+
+
+# deep-translator's MyMemory backend wants region-qualified codes
+_MYMEMORY_LANGS = {"zh-CN": "zh-CN", "zh": "zh-CN", "th": "th-TH"}
 
 
 def translate_news_items(news_items: list[dict]) -> list[dict]:
