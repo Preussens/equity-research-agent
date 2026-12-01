@@ -105,6 +105,7 @@ def index_chunks(ticker: str, chunks: list[dict]) -> int:
                 "form_type": c["form_type"],
                 "filing_date": c["filing_date"],
                 "accession_number": c.get("accession_number", ""),
+                "cleaner_version": c.get("cleaner_version", 1),
                 "section_hint": c["section_hint"],
                 "chunk_index": c["chunk_index"],
                 "char_start": c["char_start"],
@@ -209,6 +210,8 @@ def indexed_filing(ticker: str) -> Optional[dict]:
             "accession_number": meta.get("accession_number", ""),
             "filing_date": meta.get("filing_date", ""),
             "form_type": meta.get("form_type", ""),
+            # Indexes from before version tracking were built with cleaner v1
+            "cleaner_version": meta.get("cleaner_version", 1),
         }
     except Exception:
         return None

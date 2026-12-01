@@ -24,11 +24,15 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
 import io
 import json
 import sys
 from datetime import datetime
 from pathlib import Path
+
+import chromadb
+from chromadb.config import Settings
 
 from eval.filing_text import (
     indexed_text,
@@ -38,6 +42,7 @@ from eval.filing_text import (
 )
 from src.rag.chunker import split_into_chunks
 from src.rag.retriever import (
+    CHROMA_DB_PATH,
     get_collection,
     index_chunks,
     retrieve_relevant_chunks,
@@ -60,6 +65,18 @@ def _quiet(fn, *args, **kwargs):
         return fn(*args, **kwargs)
 
 
+def _drop_stale_collections(prefix: str, keep: str) -> None:
+    """Delete eval collections for this filing built from older indexed text."""
+    client = chromadb.PersistentClient(
+        path=str(CHROMA_DB_PATH), settings=Settings(anonymized_telemetry=False)
+    )
+    want = f"sec_{prefix.lower()}"
+    for col in client.list_collections():
+        name = col if isinstance(col, str) else col.name
+        if name.startswith(want) and name != f"sec_{keep.lower()}":
+            client.delete_collection(name)
+
+
 def _contains(chunk_text: str, evidence_norm: str) -> bool:
     return evidence_norm in normalise(chunk_text)
 
@@ -70,8 +87,12 @@ def run(dataset_path: Path) -> dict:
     ref = normalise(reference_text(raw))
     idx = normalise(indexed_text(raw))
 
-    # Separate collection so the eval never touches the pipeline's own index
-    key = f"EVAL_{ds['ticker']}_{ds['accession_number'].replace('-', '')}"
+    # Separate collection so the eval never touches the pipeline's own index.
+    # Its name includes a fingerprint of the indexed text, so any change to
+    # cleaning or chunking rebuilds it instead of scoring a stale index.
+    prefix = f"EVAL_{ds['ticker']}_{ds['accession_number'].replace('-', '')}"
+    key = f"{prefix}_{hashlib.sha1(idx.encode('utf-8')).hexdigest()[:8]}"
+    _drop_stale_collections(prefix, keep=key)
     if get_collection(key).count() == 0:
         print(f"Indexing {ds['form_type']} {ds['accession_number']} for eval (one-time)...")
         chunks = _quiet(split_into_chunks, text=_clean_html(raw), ticker=key,

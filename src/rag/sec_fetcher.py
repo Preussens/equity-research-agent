@@ -17,6 +17,7 @@ What this file does NOT do:
 
 from __future__ import annotations
 
+import html as html_lib
 import re
 import time
 from typing import Optional
@@ -30,6 +31,9 @@ SEC_HEADERS = {
     "Accept-Encoding": "gzip, deflate",
     "Host": "data.sec.gov",
 }
+
+# Bump when _clean_html changes, so indexes built with older cleaning are rebuilt
+CLEANER_VERSION = 2
 
 EDGAR_SEARCH_URL = "https://efts.sec.gov/LATEST/search-index?q={query}&dateRange=custom&startdt={start}&enddt={end}&forms={form}"
 EDGAR_SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik}.json"
@@ -188,30 +192,25 @@ def fetch_filing_html(cik: str, accession_number: str) -> Optional[str]:
         return None
 
 
-def _clean_html(html: str) -> str:
+def _clean_html(raw_html: str) -> str:
     """
-    Strip HTML tags and clean up whitespace from SEC filing HTML.
-    SEC filings are notoriously messy HTML — this handles common patterns.
+    Convert SEC filing HTML to plain text without losing content.
+
+    Removes only non-content: script/style blocks and the hidden inline-XBRL
+    header (machine-readable tags, not prose). Table cells are kept, so
+    financial tables survive as "Total net sales $ 478,834 15 % ...".
+
+    Deliberately does NOT split on "." or drop short fragments: that used to
+    break decimals ("39.3%" -> "39") and splice numbers from different
+    columns into wrong values.
     """
-    # Remove script and style blocks entirely
-    html = re.sub(r"<script[^>]*>.*?</script>", " ", html, flags=re.DOTALL | re.IGNORECASE)
-    html = re.sub(r"<style[^>]*>.*?</style>", " ", html, flags=re.DOTALL | re.IGNORECASE)
-
-    # Remove HTML tags
-    html = re.sub(r"<[^>]+>", " ", html)
-
-    # Decode common HTML entities
-    html = html.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
-    html = html.replace("&nbsp;", " ").replace("&#160;", " ")
-    html = html.replace("&ldquo;", '"').replace("&rdquo;", '"')
-    html = html.replace("&lsquo;", "'").replace("&rsquo;", "'")
-
-    # Collapse whitespace
-    html = re.sub(r"\s+", " ", html)
-
-    # Remove very short lines (table artifacts)
-    lines = [line.strip() for line in html.split(".") if len(line.strip()) > 40]
-    return ". ".join(lines)
+    text = re.sub(r"<(script|style)[^>]*>.*?</\1>", " ", raw_html,
+                  flags=re.DOTALL | re.IGNORECASE)
+    text = re.sub(r"<ix:header>.*?</ix:header>", " ", text,
+                  flags=re.DOTALL | re.IGNORECASE)
+    text = re.sub(r"<[^>]+>", " ", text)
+    text = html_lib.unescape(text).replace("\xa0", " ")
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def get_latest_filing(
