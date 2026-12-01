@@ -20,12 +20,19 @@ from datetime import date
 from pathlib import Path
 
 from dotenv import load_dotenv
-load_dotenv() 
+load_dotenv()
 
-# Validate secrets before any imports that might silently fail
-def _check_env():
+# Windows consoles/pipes default to cp1252, which can't print ⚠/✗ or
+# translated CJK/Thai text — force UTF-8 so output never crashes.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+def _check_env(require_anthropic: bool = True):
     missing = []
-    if not os.getenv("ANTHROPIC_API_KEY"):
+    if require_anthropic and not os.getenv("ANTHROPIC_API_KEY"):
         missing.append("ANTHROPIC_API_KEY")
     if not os.getenv("TAVILY_API_KEY"):
         # Non-fatal — pipeline runs without news, but warns
@@ -35,10 +42,12 @@ def _check_env():
         print("  Copy .env.example to .env and fill in your keys.")
         sys.exit(1)
 
-_check_env()
 
 from src.graph.state import make_initial_state
 from src.graph.pipeline import build_pipeline
+from src.utils.llm import enable_mock_llm
+
+MOCK_LOG_DIR = Path(__file__).parent / "data" / "mock_llm"
 
 
 def run_pipeline(ticker: str, analysis_date: str, output_path: str | None = None):
@@ -103,7 +112,7 @@ def run_pipeline(ticker: str, analysis_date: str, output_path: str | None = None
     # Write to file if requested
     if output_path:
         Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-        Path(output_path).write_text(report_md)
+        Path(output_path).write_text(report_md, encoding="utf-8")
         print(f"\n✓ Report written to {output_path}")
 
     return final_state
@@ -133,7 +142,23 @@ def main():
         help="Dump final state JSON to stdout after the report"
     )
 
+    parser.add_argument(
+        "--mock-llm",
+        action="store_true",
+        help="Fetch real data but replace every Claude call with a placeholder "
+             "response (no API key needed, no cost). Prompts are saved to "
+             "data/mock_llm/ for inspection.",
+    )
+
     args = parser.parse_args()
+
+    _check_env(require_anthropic=not args.mock_llm)
+
+    mock_dir = None
+    if args.mock_llm:
+        mock_dir = enable_mock_llm(MOCK_LOG_DIR)
+        print(f"⚠  --mock-llm: no Claude calls will be made. "
+              f"Prompts will be saved to {mock_dir}")
 
     final_state = run_pipeline(
         ticker=args.ticker,
@@ -146,6 +171,10 @@ def main():
         # Remove large text fields for readability
         state_summary = {k: v for k, v in final_state.items() if k != "report_md"}
         print(json.dumps(state_summary, indent=2, default=str))
+
+    if mock_dir:
+        print(f"\n⚠  Mock run — token counts above are rough input-only estimates.")
+        print(f"   Prompts that would have been sent: {mock_dir}")
 
 
 if __name__ == "__main__":

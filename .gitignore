@@ -25,3 +25,9 @@ htmlcov/
 .vscode/
 .idea/
 *.swp
+
+# Prompts saved by `python main.py ... --mock-llm`
+data/mock_llm/
+
+# Vector store — rebuilt automatically from SEC EDGAR on first run
+data/chroma_db/

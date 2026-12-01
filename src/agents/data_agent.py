@@ -34,9 +34,14 @@ from src.tools.market_data import (
 )
 from src.ingestion.multilingual import fetch_multilingual_news
 
-from src.rag.sec_fetcher import fetch_sec_text
+from src.rag.sec_fetcher import get_latest_filing, fetch_filing_text
 from src.rag.chunker import split_into_chunks
-from src.rag.retriever import index_chunks, retrieve_relevant_chunks, is_indexed
+from src.rag.retriever import (
+    index_chunks,
+    indexed_filing,
+    reset_collection,
+    retrieve_relevant_chunks,
+)
 
 
 def data_agent(state: ResearchState) -> dict[str, Any]:
@@ -105,7 +110,7 @@ def data_agent(state: ResearchState) -> dict[str, Any]:
             langs = set(item.get("language_original") for item in ml_news)
             print(f"[data_agent] Multilingual news: {len(ml_news)} items | langs: {langs}")
         else:
-            print(f"[data_agent] Multilingual news: 0 items (stubs active)")
+            print(f"[data_agent] Multilingual news: no related Mandarin/Thai news found")
     except Exception as e:
         errors.append(f"multilingual_news_fetch_failed: {e}")
         print(f"[data_agent] WARNING: multilingual news failed: {e}")
@@ -117,25 +122,47 @@ def data_agent(state: ResearchState) -> dict[str, Any]:
     # ------------------------------------------------------------------
     # SEC filing RAG — fetch, chunk, index, retrieve
     # ------------------------------------------------------------------
+    # Re-index whenever EDGAR has a different "latest 10-K as of analysis_date"
+    # than the one indexed, so the brief never quotes a stale filing.
     sec_chunks = []
     try:
-        if is_indexed(ticker):
-            print(f"[data_agent] SEC chunks already indexed for {ticker} — retrieving")
-            sec_chunks = retrieve_relevant_chunks(ticker)
-        else:
-            print(f"[data_agent] Fetching SEC 10-K for {ticker}...")
-            sec_text = fetch_sec_text(ticker, form_type="10-K")
+        current = indexed_filing(ticker)
+        latest = get_latest_filing(ticker, form_type="10-K", as_of=analysis_date)
+
+        if latest and (
+            current is None
+            or current["accession_number"] != latest["accession_number"]
+        ):
+            if current:
+                print(f"[data_agent] Indexed 10-K (filed {current['filing_date'] or 'unknown'}) "
+                      f"is not the latest as of {analysis_date} — "
+                      f"re-indexing 10-K filed {latest['filing_date']}")
+            else:
+                print(f"[data_agent] Fetching 10-K filed {latest['filing_date']} for {ticker}...")
+
+            sec_text = fetch_filing_text(latest["cik"], latest["accession_number"])
             if sec_text:
                 chunks = split_into_chunks(
                     text=sec_text,
                     ticker=ticker,
                     form_type="10-K",
-                    filing_date=analysis_date,
+                    filing_date=latest["filing_date"],
                 )
+                for c in chunks:
+                    c["accession_number"] = latest["accession_number"]
+                # Only drop the old index once the new filing is in hand
+                reset_collection(ticker)
                 index_chunks(ticker, chunks)
-                sec_chunks = retrieve_relevant_chunks(ticker)
-            else:
-                print(f"[data_agent] No SEC text available for {ticker}")
+            elif current:
+                errors.append("sec_refresh_failed: using previously indexed 10-K")
+                print(f"[data_agent] WARNING: download failed — using previously indexed 10-K")
+        elif current:
+            print(f"[data_agent] SEC 10-K (filed {current['filing_date']}) already indexed — retrieving")
+        elif latest is None:
+            print(f"[data_agent] No SEC 10-K available for {ticker}")
+
+        if indexed_filing(ticker):
+            sec_chunks = retrieve_relevant_chunks(ticker)
     except Exception as e:
         errors.append(f"sec_rag_failed: {e}")
         print(f"[data_agent] WARNING: SEC RAG failed: {e}")

@@ -104,6 +104,7 @@ def index_chunks(ticker: str, chunks: list[dict]) -> int:
                 "ticker": c["ticker"],
                 "form_type": c["form_type"],
                 "filing_date": c["filing_date"],
+                "accession_number": c.get("accession_number", ""),
                 "section_hint": c["section_hint"],
                 "chunk_index": c["chunk_index"],
                 "char_start": c["char_start"],
@@ -191,6 +192,38 @@ def is_indexed(ticker: str) -> bool:
         return collection.count() > 0
     except Exception:
         return False
+
+
+def indexed_filing(ticker: str) -> Optional[dict]:
+    """
+    Which filing the ticker's index was built from: {"accession_number",
+    "filing_date", "form_type"}, or None if nothing is indexed.
+    Indexes built before accession tracking return accession_number "".
+    """
+    try:
+        collection = get_collection(ticker)
+        if collection.count() == 0:
+            return None
+        meta = collection.get(limit=1, include=["metadatas"])["metadatas"][0]
+        return {
+            "accession_number": meta.get("accession_number", ""),
+            "filing_date": meta.get("filing_date", ""),
+            "form_type": meta.get("form_type", ""),
+        }
+    except Exception:
+        return None
+
+
+def reset_collection(ticker: str) -> None:
+    """Delete a ticker's collection so it can be rebuilt from a newer filing."""
+    client = chromadb.PersistentClient(
+        path=str(CHROMA_DB_PATH),
+        settings=Settings(anonymized_telemetry=False),
+    )
+    try:
+        client.delete_collection(f"sec_{ticker.lower().replace('.', '_')}")
+    except Exception:
+        pass  # didn't exist
 
 
 def chunk_count(ticker: str) -> int:

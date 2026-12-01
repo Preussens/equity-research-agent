@@ -61,10 +61,18 @@ def get_cik(ticker: str) -> Optional[str]:
     return None
 
 
-def get_recent_filings(cik: str, form_type: str = "10-K", count: int = 1) -> list[dict]:
+def get_recent_filings(
+    cik: str,
+    form_type: str = "10-K",
+    count: int = 1,
+    as_of: Optional[str] = None,
+) -> list[dict]:
     """
     Get metadata for the most recent filings of a given type.
     Returns list of dicts with accession_number, filing_date, document_url.
+
+    as_of (YYYY-MM-DD): only consider filings made on or before this date,
+    so a backdated analysis never sees a filing from its future.
     """
     try:
         url = EDGAR_SUBMISSIONS_URL.format(cik=cik)
@@ -81,6 +89,8 @@ def get_recent_filings(cik: str, form_type: str = "10-K", count: int = 1) -> lis
 
         results = []
         for i, form in enumerate(forms):
+            if as_of and dates[i] > as_of:  # ISO dates compare correctly as strings
+                continue
             if form == form_type and len(results) < count:
                 acc = accessions[i].replace("-", "")
                 results.append({
@@ -196,6 +206,23 @@ def _clean_html(html: str) -> str:
     # Remove very short lines (table artifacts)
     lines = [line.strip() for line in html.split(".") if len(line.strip()) > 40]
     return ". ".join(lines)
+
+
+def get_latest_filing(
+    ticker: str,
+    form_type: str = "10-K",
+    as_of: Optional[str] = None,
+) -> Optional[dict]:
+    """
+    Metadata only (no document download) for the most recent filing of
+    form_type made on or before as_of. Cheap enough to call on every run.
+    Returns None if the ticker isn't SEC-registered or EDGAR is unreachable.
+    """
+    cik = get_cik(ticker)
+    if not cik:
+        return None
+    filings = get_recent_filings(cik, form_type=form_type, count=1, as_of=as_of)
+    return filings[0] if filings else None
 
 
 def fetch_sec_text(ticker: str, form_type: str = "10-K") -> Optional[str]:
