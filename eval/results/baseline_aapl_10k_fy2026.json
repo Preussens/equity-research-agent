@@ -1,13 +1,14 @@
 {
   "dataset": "aapl_10k_fy2026",
-  "run_at": "2026-12-01T21:20:50",
+  "run_at": "2026-12-01T21:27:48",
   "summary": {
     "n_questions": 20,
     "survives_cleaning": 1.0,
-    "hit@1": 0.25,
-    "hit@3": 0.45,
-    "hit@5": 0.55,
-    "in_pipeline_context": 0.0
+    "hit@1": 0.4,
+    "hit@3": 0.55,
+    "hit@5": 0.75,
+    "in_pipeline_context": 0.75,
+    "context_tokens_est": 4211
   },
   "questions": [
     {
@@ -15,15 +16,15 @@
       "type": "numeric_table",
       "question": "What were Apple's total net sales in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": 4,
-      "in_pipeline_context": false
+      "hit_rank": 5,
+      "in_pipeline_context": true
     },
     {
       "id": "q02",
       "type": "numeric_table",
       "question": "How much revenue did iPhone generate in fiscal 2026 and how fast did it grow?",
       "survives_cleaning": true,
-      "hit_rank": 3,
+      "hit_rank": 1,
       "in_pipeline_context": false
     },
     {
@@ -31,7 +32,7 @@
       "type": "numeric_table",
       "question": "What were Services net sales in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": 3,
+      "hit_rank": null,
       "in_pipeline_context": false
     },
     {
@@ -39,7 +40,7 @@
       "type": "numeric_table",
       "question": "What were Mac net sales in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": 2,
+      "hit_rank": 3,
       "in_pipeline_context": false
     },
     {
@@ -55,56 +56,56 @@
       "type": "numeric_table",
       "question": "What were net sales in the Americas segment in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": null,
-      "in_pipeline_context": false
+      "hit_rank": 1,
+      "in_pipeline_context": true
     },
     {
       "id": "q07",
       "type": "numeric_table",
       "question": "How much did Greater China net sales grow in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": null,
-      "in_pipeline_context": false
+      "hit_rank": 5,
+      "in_pipeline_context": true
     },
     {
       "id": "q08",
       "type": "qualitative",
       "question": "Why did Greater China net sales increase in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": 1,
-      "in_pipeline_context": false
+      "hit_rank": 4,
+      "in_pipeline_context": true
     },
     {
       "id": "q09",
       "type": "qualitative",
       "question": "Why did Services net sales increase in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": 1,
-      "in_pipeline_context": false
+      "hit_rank": 2,
+      "in_pipeline_context": true
     },
     {
       "id": "q10",
       "type": "numeric_table",
       "question": "What was Apple's Products gross margin percentage in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": null,
-      "in_pipeline_context": false
+      "hit_rank": 1,
+      "in_pipeline_context": true
     },
     {
       "id": "q11",
       "type": "numeric_table",
       "question": "What was Apple's Services gross margin percentage in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": null,
-      "in_pipeline_context": false
+      "hit_rank": 1,
+      "in_pipeline_context": true
     },
     {
       "id": "q12",
       "type": "numeric_table",
       "question": "What was Apple's total gross margin percentage in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": null,
-      "in_pipeline_context": false
+      "hit_rank": 1,
+      "in_pipeline_context": true
     },
     {
       "id": "q13",
@@ -112,7 +113,7 @@
       "question": "Why did Services gross margin increase in fiscal 2026?",
       "survives_cleaning": true,
       "hit_rank": 1,
-      "in_pipeline_context": false
+      "in_pipeline_context": true
     },
     {
       "id": "q14",
@@ -120,7 +121,7 @@
       "question": "How much did Apple spend on research and development in fiscal 2026?",
       "survives_cleaning": true,
       "hit_rank": null,
-      "in_pipeline_context": false
+      "in_pipeline_context": true
     },
     {
       "id": "q15",
@@ -128,7 +129,7 @@
       "question": "Why did R&D expense increase in fiscal 2026?",
       "survives_cleaning": true,
       "hit_rank": 1,
-      "in_pipeline_context": false
+      "in_pipeline_context": true
     },
     {
       "id": "q16",
@@ -136,15 +137,15 @@
       "question": "What were Apple's total operating expenses in fiscal 2026?",
       "survives_cleaning": true,
       "hit_rank": null,
-      "in_pipeline_context": false
+      "in_pipeline_context": true
     },
     {
       "id": "q17",
       "type": "numeric_prose",
       "question": "How many shares did Apple repurchase in fiscal 2026, and for how much?",
       "survives_cleaning": true,
-      "hit_rank": null,
-      "in_pipeline_context": false
+      "hit_rank": 5,
+      "in_pipeline_context": true
     },
     {
       "id": "q18",
@@ -152,7 +153,7 @@
       "question": "How much did Apple pay in dividends and dividend equivalents in fiscal 2026?",
       "survives_cleaning": true,
       "hit_rank": 1,
-      "in_pipeline_context": false
+      "in_pipeline_context": true
     },
     {
       "id": "q19",
@@ -167,8 +168,8 @@
       "type": "qualitative",
       "question": "How does Apple describe the risk from restrictions on international trade such as tariffs?",
       "survives_cleaning": true,
-      "hit_rank": 4,
-      "in_pipeline_context": false
+      "hit_rank": null,
+      "in_pipeline_context": true
     }
   ]
 }

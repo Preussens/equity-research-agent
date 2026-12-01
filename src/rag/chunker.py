@@ -21,8 +21,10 @@ SEC_SECTION_PATTERNS = [
     (r"liquidity and capital", "liquidity"),
 ]
 
-CHUNK_SIZE_CHARS = 3000
-OVERLAP_CHARS = 400
+# 1500/300 chosen with eval/: vs 3000/400, twice the facts reach the LLM
+# at half the tokens (mixed tables in one big chunk blur its embedding)
+CHUNK_SIZE_CHARS = 1500
+OVERLAP_CHARS = 300
 
 
 def detect_section(text_fragment: str) -> str:

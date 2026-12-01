@@ -32,8 +32,6 @@ SEC_HEADERS = {
     "Host": "data.sec.gov",
 }
 
-# Bump when _clean_html changes, so indexes built with older cleaning are rebuilt
-CLEANER_VERSION = 2
 
 EDGAR_SEARCH_URL = "https://efts.sec.gov/LATEST/search-index?q={query}&dateRange=custom&startdt={start}&enddt={end}&forms={form}"
 EDGAR_SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik}.json"

@@ -12,9 +12,10 @@ Per question it measures, in pipeline order:
   1. survives_cleaning  evidence still present in the text the pipeline indexes
   2. hit_rank           rank (1-5) of the first chunk containing the evidence
                         when the question itself is the search query
-  3. in_pipeline_context evidence reaches the thesis agent, which sees only the
-                        top 5 chunks of the pipeline's fixed queries, each cut
-                        to 400 characters (see thesis_agent.py)
+  3. in_pipeline_context evidence reaches the thesis agent: it is in the chunks
+                        the pipeline's own queries retrieve, after the same
+                        selection and truncation the thesis agent applies
+                        (retriever.select_context_chunks / context_text)
 
 Results are written to eval/results/latest_<dataset>.json and compared with
 eval/results/baseline_<dataset>.json when one exists.
@@ -40,12 +41,17 @@ from eval.filing_text import (
     normalise,
     reference_text,
 )
-from src.rag.chunker import split_into_chunks
+from src.rag.chunker import CHUNK_SIZE_CHARS, OVERLAP_CHARS, split_into_chunks
 from src.rag.retriever import (
     CHROMA_DB_PATH,
+    INDEX_VERSION,
     get_collection,
     index_chunks,
+    CONTEXT_CHARS,
+    CONTEXT_CHUNKS,
+    context_text,
     retrieve_relevant_chunks,
+    select_context_chunks,
 )
 from src.rag.sec_fetcher import _clean_html
 
@@ -53,10 +59,6 @@ EVAL_DIR = Path(__file__).parent
 DEFAULT_DATASET = EVAL_DIR / "datasets" / "aapl_10k_fy2026.json"
 RESULTS_DIR = EVAL_DIR / "results"
 TOP_K = 5
-
-# Must match thesis_agent.py: sec_chunks[:5], chunk["text"][:400]
-PIPELINE_CHUNKS = 5
-PIPELINE_CHARS = 400
 
 
 def _quiet(fn, *args, **kwargs):
@@ -88,10 +90,12 @@ def run(dataset_path: Path) -> dict:
     idx = normalise(indexed_text(raw))
 
     # Separate collection so the eval never touches the pipeline's own index.
-    # Its name includes a fingerprint of the indexed text, so any change to
-    # cleaning or chunking rebuilds it instead of scoring a stale index.
+    # Its name includes a fingerprint of the indexed text and chunk settings,
+    # so any change to cleaning or chunking rebuilds it instead of scoring a
+    # stale index.
     prefix = f"EVAL_{ds['ticker']}_{ds['accession_number'].replace('-', '')}"
-    key = f"{prefix}_{hashlib.sha1(idx.encode('utf-8')).hexdigest()[:8]}"
+    fingerprint = f"{idx}|{CHUNK_SIZE_CHARS}|{OVERLAP_CHARS}|{INDEX_VERSION}"
+    key = f"{prefix}_{hashlib.sha1(fingerprint.encode('utf-8')).hexdigest()[:8]}"
     _drop_stale_collections(prefix, keep=key)
     if get_collection(key).count() == 0:
         print(f"Indexing {ds['form_type']} {ds['accession_number']} for eval (one-time)...")
@@ -101,7 +105,8 @@ def run(dataset_path: Path) -> dict:
 
     # What the thesis agent actually sees for this filing
     pipeline_chunks = _quiet(retrieve_relevant_chunks, key)
-    pipeline_context = [c["text"][:PIPELINE_CHARS] for c in pipeline_chunks[:PIPELINE_CHUNKS]]
+    pipeline_context = [context_text(c) for c in select_context_chunks(pipeline_chunks)]
+    context_chars = sum(len(t) for t in pipeline_context)
 
     rows = []
     for item in ds["items"]:
@@ -134,6 +139,8 @@ def run(dataset_path: Path) -> dict:
         "hit@3": rate(lambda r: r["hit_rank"] is not None and r["hit_rank"] <= 3),
         "hit@5": rate(lambda r: r["hit_rank"] is not None),
         "in_pipeline_context": rate(lambda r: r["in_pipeline_context"]),
+        # Cost side of the trade-off: ~4 characters per token
+        "context_tokens_est": context_chars // 4,
     }
     return {
         "dataset": ds["name"],
@@ -154,7 +161,7 @@ def print_report(result: dict, baseline: dict | None) -> None:
 
     print(f"\n{'metric':<22}{'score':>8}" + (f"{'baseline':>10}{'change':>9}" if baseline else ""))
     for k, v in result["summary"].items():
-        if k == "n_questions":
+        if k in ("n_questions", "context_tokens_est"):
             continue
         line = f"{k:<22}{v:>8.0%}"
         if baseline:
@@ -162,8 +169,12 @@ def print_report(result: dict, baseline: dict | None) -> None:
             if b is not None:
                 line += f"{b:>10.0%}{(v - b) * 100:>+8.0f}pt"
         print(line)
-    print(f"\n({result['summary']['n_questions']} questions; "
-          f"'reaches LLM' = in the {PIPELINE_CHUNKS} x {PIPELINE_CHARS}-char excerpts the thesis agent gets)")
+    tokens = result["summary"]["context_tokens_est"]
+    base_tokens = (baseline or {}).get("summary", {}).get("context_tokens_est")
+    print(f"{'context_tokens_est':<22}{tokens:>8,}" + (f"{base_tokens:>10,}" if base_tokens else ""))
+    chars = "whole chunks" if CONTEXT_CHARS is None else f"first {CONTEXT_CHARS} chars"
+    print(f"\n({result['summary']['n_questions']} questions; 'reaches LLM' = in the "
+          f"{CONTEXT_CHUNKS} chunks ({chars}) the thesis agent gets)")
 
 
 def main() -> None:

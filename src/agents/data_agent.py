@@ -34,9 +34,10 @@ from src.tools.market_data import (
 )
 from src.ingestion.multilingual import fetch_multilingual_news
 
-from src.rag.sec_fetcher import CLEANER_VERSION, get_latest_filing, fetch_filing_text
+from src.rag.sec_fetcher import get_latest_filing, fetch_filing_text
 from src.rag.chunker import split_into_chunks
 from src.rag.retriever import (
+    INDEX_VERSION,
     index_chunks,
     indexed_filing,
     reset_collection,
@@ -129,16 +130,16 @@ def data_agent(state: ResearchState) -> dict[str, Any]:
         current = indexed_filing(ticker)
         latest = get_latest_filing(ticker, form_type="10-K", as_of=analysis_date)
 
-        stale_cleaning = (
-            current is not None and current["cleaner_version"] != CLEANER_VERSION
+        stale_index = (
+            current is not None and current["index_version"] != INDEX_VERSION
         )
         if latest and (
             current is None
             or current["accession_number"] != latest["accession_number"]
-            or stale_cleaning
+            or stale_index
         ):
-            if stale_cleaning and current["accession_number"] == latest["accession_number"]:
-                print(f"[data_agent] Indexed 10-K was built with older text cleaning — re-indexing")
+            if stale_index and current["accession_number"] == latest["accession_number"]:
+                print(f"[data_agent] Indexed 10-K was built with older cleaning/chunking — re-indexing")
             elif current:
                 print(f"[data_agent] Indexed 10-K (filed {current['filing_date'] or 'unknown'}) "
                       f"is not the latest as of {analysis_date} — "
@@ -156,7 +157,7 @@ def data_agent(state: ResearchState) -> dict[str, Any]:
                 )
                 for c in chunks:
                     c["accession_number"] = latest["accession_number"]
-                    c["cleaner_version"] = CLEANER_VERSION
+                    c["index_version"] = INDEX_VERSION
                 # Only drop the old index once the new filing is in hand
                 reset_collection(ticker)
                 index_chunks(ticker, chunks)
