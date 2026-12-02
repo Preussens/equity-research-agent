@@ -1,5 +1,32 @@
 # Dev log
 
+## 2026-12-02 (part 10) — First real run since the retrieval work: AAPL
+
+One full pipeline run on Apple with Claude (claude-sonnet-4-6), to answer the oldest open question: does more filing context make the brief better? The report is in `reports/` (gitignored).
+
+| | Last real run (#8) | This run |
+| --- | --- | --- |
+| 10-K context given to the thesis agent | ~500 tokens, 5 chunks | ~8,500 tokens, 24 chunks |
+| Eval facts in the thesis prompt | 0/20 (eval at the time) | **19/20** (matches the eval's 95%) |
+| Eval facts the brief actually uses | not measured | **10/20** |
+| 10-K figures in the brief traced to the filing | 8 of 9 exact | **13 of 13 exact** |
+| QA | rejected twice, saved with no warning | rejected once (a real invented number), approved after one revision |
+| Rating change during revision | BUY → HOLD | none (HOLD kept; `errors` empty) |
+| Tokens / cost | not recorded | 59.5k tokens, roughly $0.25–0.30 |
+
+### 22. Better context, accurate brief, weak valuation
+
+**What improved.** Every filing figure in the brief is exact: iPhone $254.1B (+21%), Greater China +28%, Services $123.3B (+13%) with a 76.2% gross margin, total gross margin 48.8% vs 46.9%, R&D $45.8B (+32%), $85.8B buybacks, $15.7B dividends, Wearables flat at $35.6B, iPad flat, the April 30 2026 $100B authorization, $89.7B manufacturing obligations ($82.7B within 12 months), and the tariff countries. The news claims (Siri AI publisher deals, Claude on Apple Watch, the #12 hedge-fund ranking) trace to fetched articles. The production prompt check (19/20 facts present, QA sees the same) confirms the eval measures what the LLM really gets.
+
+**QA now earns its place.** The first draft gave two fair-value ranges, and the $345 floor in one of them had no source. QA caught exactly that, the revision fixed only that, and the rating held: the fixes from #8–#11 work in a real run. It still lists a number it judged supported under `unsupported_numbers` (48.8%), the noise #8 noted.
+
+**What's still weak:**
+1. **The valuation is circular.** The fair-value range is "$351 (current price) to $361 (52-week high)". That's a description of where the stock trades, not a valuation, and it makes HOLD almost automatic. The pipeline has no valuation step (multiples vs history or peers, or a simple DCF), so the LLM falls back to the price. This is now the brief's biggest weakness.
+2. **The headline number is missing.** Total net sales of $478.8B (+15%) is in the prompt but not the brief, which shows only yfinance's 3-year revenue CAGR (7.7%), a figure that understates this year. Half of the 19 facts given are unused (Mac, Americas, Products margin, opex, headcount, and the "why" behind Services, R&D and China).
+3. **One date slip.** "Siri AI launched in Q4 FY2026", but the Reuters story is dated 30 Nov–1 Dec 2026, Apple's fiscal Q1 2027.
+
+**Lesson.** Retrieval was the bottleneck, and fixing it fixed accuracy. The next bottleneck is analysis: what the LLM does with correct numbers. An answer-quality eval needs its own checks (headline figures present, a valuation that isn't anchored to the price), not just retrieval scores.
+
 ## 2026-12-02 (part 9) — Morgan Stanley: the executive-overview anchor holds up
 
 A second bank tuning set: 20 questions on Morgan Stanley's 2025 10-K. The detector finds none of its Item headings, so its MD&A is located only by running headers (chunks 122–253), with reserved slots at its "Executive Summary" (127).
@@ -499,6 +526,8 @@ The biggest lesson: passing tests and a clean run proved nothing. Every serious 
 - [ ] Bank of America's Item 7 is detected at chunk 11 of 792, which looks like a cross-reference index rather than the MD&A. Check before using BAC.
 - [ ] Why does search with the exact question find only 30% on JPMorgan? Filing length, or many look-alike segment write-ups?
 - [ ] Why does the product-sales table (iPhone, Services, Mac) still miss every query?
-- [ ] Does more 10-K context actually make the brief better? Needs a real run and an answer-quality eval.
+- [x] Does more 10-K context make the brief better? Yes for accuracy (13/13 filing figures exact, #22). The brief uses only 10 of the 19 facts it gets, and its valuation is circular.
+- [ ] Add a valuation step (multiples vs 5-year history or peers, or a simple DCF) so fair value isn't anchored to the current price.
+- [ ] Answer-quality checks for the brief: headline revenue/EPS present, every figure traced, fair value not equal to the price range.
 - [x] Would hybrid BM25 + vector search fix number-heavy tables that embeddings rank poorly? Largely yes for search (#15).
 - [ ] Can I explain cosine similarity, chunk overlap and hit@k without notes?
