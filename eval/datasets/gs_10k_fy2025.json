@@ -1,0 +1,152 @@
+{
+  "name": "gs_10k_fy2025",
+  "description": "Tuning set (bank layouts): questions answerable from Goldman Sachs' 2025 Form 10-K (filed 2026-02-25), a cross-reference-style 10-K whose Item 7/8 headings are stubs. Built to tune bank-specific retrieval without using the held-out JPMorgan set; its misses may be studied. 'evidence' is a verbatim quote from the filing (compared after eval.filing_text.normalise). Answers verified against the filing text by hand.",
+  "ticker": "GS",
+  "cik": "0000886982",
+  "accession_number": "0000886982-26-000091",
+  "form_type": "10-K",
+  "filing_date": "2026-02-25",
+  "source_url": "https://www.sec.gov/Archives/edgar/data/886982/000088698226000091/gs-20251231.htm",
+  "items": [
+    {
+      "id": "q01",
+      "question": "What were Goldman Sachs' net earnings in 2025?",
+      "answer": "$17.18 billion, up from $14.28 billion",
+      "evidence": "we generated net earnings of $17.18 billion for 2025, compared with $14.28 billion for 2024",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q02",
+      "question": "What was diluted EPS in 2025?",
+      "answer": "$51.32, up from $40.54",
+      "evidence": "diluted earnings per common share (eps) was $51.32 for 2025",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q03",
+      "question": "What was Goldman Sachs' ROE in 2025?",
+      "answer": "15.0%, up from 12.7%",
+      "evidence": "roe was 15.0% for 2025, compared with 12.7% for 2024",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q04",
+      "question": "What was book value per common share at year end 2025?",
+      "answer": "$357.60, up 6.2%",
+      "evidence": "book value per common share was $357.60 as of december 2025, 6.2% higher",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q05",
+      "question": "What were net revenues in 2025 and what drove the change?",
+      "answer": "$58.28 billion, up 9%, on higher Global Banking & Markets revenues, partly offset by lower Platform Solutions",
+      "evidence": "net revenues were $58.28 billion for 2025, 9% higher than 2024, reflecting higher net revenues in global banking & markets",
+      "type": "qualitative"
+    },
+    {
+      "id": "q06",
+      "question": "Why did Platform Solutions net revenues decline?",
+      "answer": "Markdowns of $2.26 billion on the outstanding credit card portfolio",
+      "evidence": "the decrease in net revenues in platform solutions reflected a reduction in net revenues of $2.26 billion from markdowns",
+      "type": "qualitative"
+    },
+    {
+      "id": "q07",
+      "question": "What was the provision for credit losses in 2025?",
+      "answer": "A net benefit of $1.11 billion, vs net provisions of $1.35 billion in 2024",
+      "evidence": "provision for credit losses was a net benefit of $1.11 billion for 2025",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q08",
+      "question": "Why was there a net benefit in provision for credit losses?",
+      "answer": "A net release on the Apple Card portfolio, including a $2.48 billion reserve reduction on transfer to held for sale",
+      "evidence": "a reserve reduction of $2.48 billion related to the transfer of the apple card loans to held for sale",
+      "type": "qualitative"
+    },
+    {
+      "id": "q09",
+      "question": "What were operating expenses in 2025?",
+      "answer": "$37.54 billion, up 11%",
+      "evidence": "operating expenses were $37.54 billion for 2025, 11% higher than 2024",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q10",
+      "question": "What was the efficiency ratio in 2025?",
+      "answer": "64.4%, vs 63.1% in 2024",
+      "evidence": "our efficiency ratio (total operating expenses divided by total net revenues) was 64.4% for 2025",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q11",
+      "question": "How much capital did Goldman Sachs return to shareholders in 2025?",
+      "answer": "$16.78 billion: $12.36 billion of repurchases and $4.42 billion of dividends",
+      "evidence": "we returned a total of $16.78 billion of capital to common shareholders, including $12.36 billion of common share repurchases",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q12",
+      "question": "What was the CET1 capital ratio at year end 2025?",
+      "answer": "14.3% standardized, 15.1% advanced",
+      "evidence": "our cet1 capital ratio was 14.3% under the standardized capital rules and 15.1% under the advanced capital rules",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q13",
+      "question": "What were Global Banking & Markets net revenues in 2025?",
+      "answer": "$41.45 billion, up 18%",
+      "evidence": "in global banking & markets were $41.45 billion for 2025, 18% higher than 2024",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q14",
+      "question": "How much did investment banking fees grow in 2025 and why?",
+      "answer": "$9.34 billion, up 21%, mainly higher advisory revenue on more completed M&A",
+      "evidence": "investment banking fees were $9.34 billion, 21% higher than 2024, primarily due to significantly higher net revenues in advisory",
+      "type": "qualitative"
+    },
+    {
+      "id": "q15",
+      "question": "What were Equities net revenues in 2025?",
+      "answer": "$16.54 billion, up 23%",
+      "evidence": "net revenues in equities were $16.54 billion, 23% higher than 2024",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q16",
+      "question": "What were total assets under supervision at year end 2025?",
+      "answer": "$3,606 billion, up from $3,137 billion",
+      "evidence": "total aus $3,606 $3,137 $2,812",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q17",
+      "question": "What were long-term AUS at year end 2025?",
+      "answer": "$2,705 billion",
+      "evidence": "total long-term aus 2,705 2,292 2,075",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q18",
+      "question": "How did tax legislation affect Goldman's 2025 results?",
+      "answer": "Reduced provision for taxes by ~$620 million, lowering the effective tax rate by 2.8 points and adding $1.95 to diluted EPS",
+      "evidence": "which reduced our effective tax rate by 2.8 percentage points, and increased our diluted eps by $1.95",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q19",
+      "question": "What was Goldman Sachs' headcount at year end 2025?",
+      "answer": "47,400, in offices in over 35 countries",
+      "evidence": "as of december 2025, we had headcount of 47,400, offices in over 35 countries",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q20",
+      "question": "How does Goldman Sachs describe the market risk to its businesses?",
+      "answer": "Adversely affected by conditions in global financial markets and broader economic conditions",
+      "evidence": "our businesses have been and may in the future be adversely affected by conditions in the global financial markets and broader economic conditions",
+      "type": "qualitative"
+    }
+  ]
+}

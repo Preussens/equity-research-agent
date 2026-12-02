@@ -1,6 +1,6 @@
 {
   "dataset": "cost_10k_fy2026",
-  "run_at": "2026-12-02T15:38:15",
+  "run_at": "2026-12-02T16:02:44",
   "summary": {
     "n_questions": 20,
     "survives_cleaning": 1.0,

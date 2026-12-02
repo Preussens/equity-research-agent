@@ -216,9 +216,21 @@ MIN_MDA_CHUNKS = 5
 _MDA_PHRASE = re.compile(r"management\W{0,3}s\s+discussion\s+and\s+analysis", re.IGNORECASE)
 MDA_RUN_GAP = 10
 MIN_MDA_RUN_MENTIONS = 15
-# Off: on held-out JPMorgan it raised hit@5 (30% -> 45%) but cut facts reaching
-# the LLM (25% -> 15%), failing the rule fixed before scoring (DEVLOG #19).
-RUNNING_HEADER_FALLBACK = False
+# On since DEVLOG #20. With slots reserved at the run's start it failed on
+# JPMorgan (#19); anchoring them at an executive overview, and reserving none
+# without one, took Goldman Sachs 10% -> 65% and held-out JPMorgan 25% -> 30%.
+RUNNING_HEADER_FALLBACK = True
+# When MD&A is located by running headers, reserve the MD&A opening slots at
+# its executive overview (none if there isn't one).
+RUNNING_HEADER_MDA_SLOTS = True
+
+
+# Inside an MD&A found by running headers, the run's first chunk can be a stray
+# mention before the real start. Many MD&As (banks especially) open with an
+# "Executive Overview" / "Executive Summary" holding the year's results, so the
+# reserved MD&A slots start there when it exists (Goldman Sachs: chunk 285 of
+# a run starting at 265; Morgan Stanley: 127 of 122).
+_EXECUTIVE_OVERVIEW = re.compile(r"executive\s+(?:overview|summary)", re.IGNORECASE)
 
 
 def _mda_from_running_headers(chunks: list[tuple[str, dict]]) -> tuple[Optional[int], Optional[int]]:
@@ -240,7 +252,7 @@ def _mda_from_running_headers(chunks: list[tuple[str, dict]]) -> tuple[Optional[
     return best[0], best[1] + 1
 
 
-def _filing_layout(ticker: str) -> tuple[list[tuple[str, dict]], Optional[int], Optional[int]]:
+def _filing_layout(ticker: str, with_method: bool = False):
     """
     (chunks in filing order, MD&A start, Item 8 start). When the Item 7
     heading is a cross-reference stub or missing, MD&A is located by its
@@ -248,9 +260,12 @@ def _filing_layout(ticker: str) -> tuple[list[tuple[str, dict]], Optional[int], 
     it. Both are None when neither works, so callers treat the filing as one
     undivided document.
     """
+    def out(chunks, mda, fs, method):
+        return (chunks, mda, fs, method) if with_method else (chunks, mda, fs)
+
     collection = get_collection(ticker)
     if collection.count() == 0:
-        return [], None, None
+        return out([], None, None, None)
     got = collection.get(include=["documents", "metadatas"])
     chunks = sorted(zip(got["documents"], got["metadatas"]),
                     key=lambda dm: dm[1].get("chunk_index", 0))
@@ -260,7 +275,7 @@ def _filing_layout(ticker: str) -> tuple[list[tuple[str, dict]], Optional[int], 
     if stubs and not RUNNING_HEADER_FALLBACK:
         print(f"[retriever] {ticker}: Item 7 and Item 8 headings are "
               f"cross-reference stubs; searching the whole filing")
-        return chunks, None, None
+        return out(chunks, None, None, None)
     if RUNNING_HEADER_FALLBACK and (stubs or mda is None):
         mda, fs = _mda_from_running_headers(chunks)
         how = "cross-reference stubs" if stubs else "not found"
@@ -270,7 +285,9 @@ def _filing_layout(ticker: str) -> tuple[list[tuple[str, dict]], Optional[int], 
         else:
             print(f"[retriever] {ticker}: Item 7 heading {how}; MD&A found by "
                   f"running headers at chunks {mda}-{fs - 1}")
-    return chunks, mda, fs
+            return out(chunks, mda, fs, "running_headers")
+        return out(chunks, None, None, None)
+    return out(chunks, mda, fs, "headings")
 
 
 def financial_statements_start(ticker: str) -> Optional[int]:
@@ -286,9 +303,18 @@ def mda_opening_chunks(ticker: str, n: int = MDA_OPENING_CHUNKS) -> list[dict]:
     """
     if n <= 0:
         return []
-    chunks, start, _ = _filing_layout(ticker)
-    if start is None:
+    chunks, start, end, method = _filing_layout(ticker, with_method=True)
+    if start is None or (method == "running_headers" and not RUNNING_HEADER_MDA_SLOTS):
         return []
+    if method == "running_headers":
+        # Reserve slots only with a confident anchor: without one the run's
+        # start may be mid-MD&A, and reserved slots there displaced better
+        # search results (Costco #17, JPMorgan #19).
+        start = next((m.get("chunk_index", 0) for doc, m in chunks
+                      if start <= m.get("chunk_index", 0) < end
+                      and _EXECUTIVE_OVERVIEW.search(doc)), None)
+        if start is None:
+            return []
 
     return [
         {

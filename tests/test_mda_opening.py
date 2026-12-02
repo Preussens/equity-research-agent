@@ -94,8 +94,13 @@ def test_running_headers_locate_mda_when_headings_are_stubs(monkeypatch):
     _use(monkeypatch, docs)
     first = 3 + len(filler)
     after = first + 3 * (retriever.MIN_MDA_RUN_MENTIONS - 1) + 1
-    assert [c["metadata"]["chunk_index"] for c in retriever.mda_opening_chunks("T", 2)] == [first, first + 1]
     assert retriever.financial_statements_start("T") == after
+    # no executive overview in the run: no reserved slots
+    assert retriever.mda_opening_chunks("T", 2) == []
+    # with one, the slots start there
+    docs[first + 4] = "Executive Overview We generated net earnings of $17.18 billion"
+    _use(monkeypatch, docs)
+    assert [c["metadata"]["chunk_index"] for c in retriever.mda_opening_chunks("T", 2)] == [first + 4, first + 5]
 
 
 def test_few_stray_mentions_are_not_an_mda(monkeypatch):

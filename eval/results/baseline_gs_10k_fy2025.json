@@ -1,0 +1,175 @@
+{
+  "dataset": "gs_10k_fy2025",
+  "run_at": "2026-12-02T16:02:52",
+  "summary": {
+    "n_questions": 20,
+    "survives_cleaning": 1.0,
+    "hit@1": 0.2,
+    "hit@3": 0.55,
+    "hit@5": 0.7,
+    "in_pipeline_context": 0.65,
+    "context_tokens_est": 8535
+  },
+  "questions": [
+    {
+      "id": "q01",
+      "type": "numeric_prose",
+      "question": "What were Goldman Sachs' net earnings in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q02",
+      "type": "numeric_prose",
+      "question": "What was diluted EPS in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q03",
+      "type": "numeric_prose",
+      "question": "What was Goldman Sachs' ROE in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q04",
+      "type": "numeric_prose",
+      "question": "What was book value per common share at year end 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q05",
+      "type": "qualitative",
+      "question": "What were net revenues in 2025 and what drove the change?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q06",
+      "type": "qualitative",
+      "question": "Why did Platform Solutions net revenues decline?",
+      "survives_cleaning": true,
+      "hit_rank": 2,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q07",
+      "type": "numeric_prose",
+      "question": "What was the provision for credit losses in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 4,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q08",
+      "type": "qualitative",
+      "question": "Why was there a net benefit in provision for credit losses?",
+      "survives_cleaning": true,
+      "hit_rank": 2,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q09",
+      "type": "numeric_prose",
+      "question": "What were operating expenses in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 4,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q10",
+      "type": "numeric_prose",
+      "question": "What was the efficiency ratio in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 2,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q11",
+      "type": "numeric_prose",
+      "question": "How much capital did Goldman Sachs return to shareholders in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q12",
+      "type": "numeric_prose",
+      "question": "What was the CET1 capital ratio at year end 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 3,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q13",
+      "type": "numeric_prose",
+      "question": "What were Global Banking & Markets net revenues in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q14",
+      "type": "qualitative",
+      "question": "How much did investment banking fees grow in 2025 and why?",
+      "survives_cleaning": true,
+      "hit_rank": 3,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q15",
+      "type": "numeric_prose",
+      "question": "What were Equities net revenues in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 2,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q16",
+      "type": "numeric_table",
+      "question": "What were total assets under supervision at year end 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 5,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q17",
+      "type": "numeric_table",
+      "question": "What were long-term AUS at year end 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 3,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q18",
+      "type": "numeric_prose",
+      "question": "How did tax legislation affect Goldman's 2025 results?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q19",
+      "type": "numeric_prose",
+      "question": "What was Goldman Sachs' headcount at year end 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q20",
+      "type": "qualitative",
+      "question": "How does Goldman Sachs describe the market risk to its businesses?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": false
+    }
+  ]
+}

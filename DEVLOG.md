@@ -1,5 +1,30 @@
 # Dev log
 
+## 2026-12-02 (part 8) — Goldman Sachs as bank tuning data; the fallback, fixed
+
+#19 left the running-header fallback switched off, and the next variant needed bank tuning data that wasn't the held-out JPMorgan set. I wrote 20 questions on Goldman Sachs' 2025 10-K, a cross-reference filing like JPMorgan's. Its misses can be studied freely.
+
+| Facts reaching the LLM | Goldman Sachs (tuning) | Apple | Microsoft | Costco | JPMorgan (held-out) |
+| --- | --- | --- | --- | --- | --- |
+| Before | 10% | 95% | 70% | 45% | 25% |
+| After | **65%** | 95% | 70% | 45% | **30%** |
+
+hit@5: Goldman 65% → 70%, JPMorgan 30% → 45%. Context stays ~8,300–8,500 tokens.
+
+### 20. Anchor the reserved slots at the executive overview
+
+**What the variants showed on Goldman.** All three scored 10%: the current behaviour (stub headings, so search the whole filing), the #19 fallback with reserved slots, and a cut-off-only fallback. So the MD&A's location wasn't the problem.
+
+**Why.** About 12 of the 20 facts (net earnings, EPS, ROE, book value, revenue drivers, credit provision, expenses, efficiency ratio, capital returned, CET1) sit in three chunks of the MD&A's "Executive Overview". No query ranked those chunks above 20th, for the reason #14 found: a mixed summary matches no single topic. The #19 fallback reserved its slots at the run's first chunk (265), 20 chunks before the overview (285).
+
+**Fix.** When the MD&A is found by running headers, the reserved slots start at the first "Executive Overview" or "Executive Summary" heading inside it. That's common in bank MD&As: Goldman's at chunk 285, and Morgan Stanley's "Executive Summary – Overview of Financial Results" at 127. **If there is no such heading, no slots are reserved**: without a confident anchor, reserved slots displaced better search results on Costco (#17) and JPMorgan (#19).
+
+**The held-out check.** Before scoring, a structural check showed the anchor isn't found on JPMorgan: its detected run (372–512) apparently starts after the real overview. Under the new safeguard, JPMorgan therefore gets the cut-off-only behaviour, never scored before. Rule fixed in advance: adopt if JPMorgan stays at or above 25%. It went to 30%. Adopted, `RUNNING_HEADER_FALLBACK = True`.
+
+**What's left.** JPMorgan's running-header run misses the start of its MD&A, so it gets no reserved slots, and its executive overview never reaches the LLM. Fixing that means understanding JPMorgan's page headers, which would turn the held-out set into tuning data. The next step needs another cross-reference bank as tuning data (Morgan Stanley or Citi), or a new held-out filing once JPMorgan is used.
+
+**Lesson.** Diagnose on data you're allowed to look at. JPMorgan only said "worse"; Goldman showed exactly why, and the fix carried over.
+
 ## 2026-12-02 (part 7) — Finding the real MD&A in cross-reference 10-Ks: not adopted
 
 #18 left cross-reference 10-Ks with no MD&A step and no narrative-only search. I built a fallback that finds the MD&A by its running page headers. It made search better on JPMorgan, but it cut what reaches the LLM, so by the rule set beforehand it ships switched off.
@@ -453,7 +478,8 @@ The biggest lesson: passing tests and a clean run proved nothing. Every serious 
 - [x] Which third filing is the next held-out set? Costco FY2026 (#13): 25% reaches the LLM.
 - [x] A bank 10-K as a fourth held-out set (#18): JPMorgan, 25% reaching the LLM.
 - [x] For cross-reference 10-Ks, can the real MD&A be found by its running headers? Found roughly, but it cut JPMorgan's context score 25% → 15%; off (#19).
-- [ ] Write a question set for Goldman Sachs or Morgan Stanley (tuning data for bank layouts), then test the running-header fallback for the search cut-off only, without reserved MD&A slots.
+- [x] Goldman Sachs question set as bank tuning data (#20): fallback with executive-overview anchor; GS 10% → 65%, JPMorgan 25% → 30%.
+- [ ] Why does the running-header run on JPMorgan start after its executive overview? Needs another cross-reference bank (Morgan Stanley, Citi) as tuning data, or a fresh held-out set before JPMorgan is studied.
 - [ ] Bank of America's Item 7 is detected at chunk 11 of 792, which looks like a cross-reference index rather than the MD&A. Check before using BAC.
 - [ ] Why does search with the exact question find only 30% on JPMorgan? Filing length, or many look-alike segment write-ups?
 - [ ] Why does the product-sales table (iPhone, Services, Mac) still miss every query?
