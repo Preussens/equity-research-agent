@@ -1,0 +1,152 @@
+{
+  "name": "ms_10k_fy2025",
+  "description": "Tuning set (bank layouts): questions answerable from Morgan Stanley's 2025 Form 10-K (filed 2026-02-19), whose Item headings the detector does not find, so its MD&A is located by running headers. Tuning data: its misses may be studied. 'evidence' is a verbatim quote from the filing (compared after eval.filing_text.normalise). Answers verified against the filing text by hand.",
+  "ticker": "MS",
+  "cik": "0000895421",
+  "accession_number": "0000895421-26-000086",
+  "form_type": "10-K",
+  "filing_date": "2026-02-19",
+  "source_url": "https://www.sec.gov/Archives/edgar/data/895421/000089542126000086/ms-20251231.htm",
+  "items": [
+    {
+      "id": "q01",
+      "question": "What were Morgan Stanley's net revenues in 2025?",
+      "answer": "$70.6 billion, up 14% from $61.8 billion",
+      "evidence": "we reported net revenues of $70.6 billion in 2025, which increased by 14%",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q02",
+      "question": "What was net income applicable to Morgan Stanley in 2025?",
+      "answer": "$16.9 billion, up 26%",
+      "evidence": "net income applicable to morgan stanley was $16.9 billion in 2025, which increased by 26%",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q03",
+      "question": "What was diluted EPS in 2025?",
+      "answer": "$10.21, up 28% from $7.95",
+      "evidence": "diluted earnings per common share was $10.21 in 2025, which increased by 28%",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q04",
+      "question": "What were ROE and ROTCE in 2025?",
+      "answer": "ROE 16.6%, ROTCE 21.6%",
+      "evidence": "the firm delivered roe of 16.6% and rotce of 21.6%",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q05",
+      "question": "What was the firm expense efficiency ratio in 2025?",
+      "answer": "68%, vs 71% in the prior year",
+      "evidence": "the firm expense efficiency ratio was 68% compared to 71% in the prior year",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q06",
+      "question": "What were the CET1 and supplementary leverage ratios at year end 2025?",
+      "answer": "Standardized CET1 15.0%; SLR 5.4%",
+      "evidence": "standardized common equity tier 1 capital ratio was 15.0%, and its supplementary leverage ratio was 5.4%",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q07",
+      "question": "What were Institutional Securities net revenues and what drove them?",
+      "answer": "$33.1 billion, mainly strong Equity on higher client activity and higher investment banking",
+      "evidence": "institutional securities net revenues of $33.1 billion, primarily reflecting strong performance in equity",
+      "type": "qualitative"
+    },
+    {
+      "id": "q08",
+      "question": "What were Wealth Management net revenues and pre-tax margin?",
+      "answer": "$31.8 billion; pre-tax margin 29.3%",
+      "evidence": "wealth management delivered net revenues of $31.8 billion",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q09",
+      "question": "How much net new assets did Wealth Management add in 2025?",
+      "answer": "$356 billion; fee-based asset flows $160 billion",
+      "evidence": "fee-based asset flows were $160 billion and the business added net new assets of $356 billion",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q10",
+      "question": "What were Investment Management net revenues and why?",
+      "answer": "$6.5 billion, on higher asset management fees from higher average AUM",
+      "evidence": "investment management reported net revenues of $6.5 billion, primarily reflecting higher asset management fees",
+      "type": "qualitative"
+    },
+    {
+      "id": "q11",
+      "question": "What were compensation and benefits expenses in 2025?",
+      "answer": "$29,216 million, up 12%",
+      "evidence": "compensation and benefits expenses of $29,216 million in 2025 increased 12%",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q12",
+      "question": "What severance costs did the 2025 workforce action cause?",
+      "answer": "$144 million; it affected about 2% of the global workforce",
+      "evidence": "we recognized severance costs of $144 million",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q13",
+      "question": "What were non-compensation expenses in 2025 and why did they rise?",
+      "answer": "$19,126 million, up 8%, on execution-related expenses and technology spend",
+      "evidence": "non-compensation expenses of $19,126 million in 2025 increased 8% from the prior year, primarily due to higher execution-related expenses",
+      "type": "qualitative"
+    },
+    {
+      "id": "q14",
+      "question": "What was the provision for credit losses in 2025?",
+      "answer": "$349 million, mainly portfolio growth in corporate loans",
+      "evidence": "the provision for credit losses on loans and lending commitments of $349 million in 2025",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q15",
+      "question": "What were Equity net revenues in 2025?",
+      "answer": "$15,631 million, up 28%",
+      "evidence": "equity net revenues of $15,631 million in 2025 increased 28%",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q16",
+      "question": "What were Wealth Management total client assets at year end 2025?",
+      "answer": "$7,381 billion, up from $6,194 billion",
+      "evidence": "total client assets 1 $7,381 $6,194",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q17",
+      "question": "What were Wealth Management deposits at year end 2025?",
+      "answer": "$408 billion, up from $370 billion",
+      "evidence": "deposits 3 $408 $370",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q18",
+      "question": "What was the period-end weighted average cost of deposits?",
+      "answer": "2.51% at year end 2025, vs 2.73%",
+      "evidence": "period end 2.51% 2.73%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q19",
+      "question": "How many employees did Morgan Stanley have at year end 2025?",
+      "answer": "About 83 thousand across 42 countries",
+      "evidence": "we had approximately 83 thousand employees across 42 countries",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q20",
+      "question": "How does Morgan Stanley describe the composition of its balance sheet?",
+      "answer": "A substantial portion is cash, liquid marketable securities and short-term receivables",
+      "evidence": "a substantial portion of total assets consists of cash and cash equivalents, liquid marketable securities and short-term receivables",
+      "type": "qualitative"
+    }
+  ]
+}

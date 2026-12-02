@@ -1,5 +1,21 @@
 # Dev log
 
+## 2026-12-02 (part 9) — Morgan Stanley: the executive-overview anchor holds up
+
+A second bank tuning set: 20 questions on Morgan Stanley's 2025 10-K. The detector finds none of its Item headings, so its MD&A is located only by running headers (chunks 122–253), with reserved slots at its "Executive Summary" (127).
+
+| | hit@5 | Reaches the LLM |
+| --- | --- | --- |
+| Morgan Stanley (tuning) | 70% | **75%** |
+
+### 21. A fresh check of #20, and what's left is slot budget
+
+**Result.** All 15 questions from the Executive Summary and segment write-ups (revenue, net income, EPS, ROE/ROTCE, efficiency ratio, CET1/SLR, segment revenues, expenses, provision, Equity revenues) reach the LLM. I had seen Morgan Stanley's *layout* when designing #20's anchor, but none of these questions, so this is a fair check that the anchor works beyond Goldman.
+
+**The five misses** (Wealth Management client assets, deposits and cost of deposits; headcount; a liquidity sentence) are all inside the narrative and rank 3rd for some query (8th for the liquidity sentence). With 16 query slots, only each query's best chunk gets in. That's slot budget, not a bug, and more slots didn't pay on Apple or Microsoft (#12).
+
+**Not reproduced.** JPMorgan's problem, a running-header run that starts after the executive overview, doesn't occur here. Morgan Stanley prints the header on every MD&A page.
+
 ## 2026-12-02 (part 8) — Goldman Sachs as bank tuning data; the fallback, fixed
 
 #19 left the running-header fallback switched off, and the next variant needed bank tuning data that wasn't the held-out JPMorgan set. I wrote 20 questions on Goldman Sachs' 2025 10-K, a cross-reference filing like JPMorgan's. Its misses can be studied freely.

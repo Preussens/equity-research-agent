@@ -1,0 +1,175 @@
+{
+  "dataset": "ms_10k_fy2025",
+  "run_at": "2026-12-02T16:06:27",
+  "summary": {
+    "n_questions": 20,
+    "survives_cleaning": 1.0,
+    "hit@1": 0.25,
+    "hit@3": 0.55,
+    "hit@5": 0.7,
+    "in_pipeline_context": 0.75,
+    "context_tokens_est": 8402
+  },
+  "questions": [
+    {
+      "id": "q01",
+      "type": "numeric_prose",
+      "question": "What were Morgan Stanley's net revenues in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 2,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q02",
+      "type": "numeric_prose",
+      "question": "What was net income applicable to Morgan Stanley in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 2,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q03",
+      "type": "numeric_prose",
+      "question": "What was diluted EPS in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q04",
+      "type": "numeric_prose",
+      "question": "What were ROE and ROTCE in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q05",
+      "type": "numeric_prose",
+      "question": "What was the firm expense efficiency ratio in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q06",
+      "type": "numeric_prose",
+      "question": "What were the CET1 and supplementary leverage ratios at year end 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q07",
+      "type": "qualitative",
+      "question": "What were Institutional Securities net revenues and what drove them?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q08",
+      "type": "numeric_prose",
+      "question": "What were Wealth Management net revenues and pre-tax margin?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q09",
+      "type": "numeric_prose",
+      "question": "How much net new assets did Wealth Management add in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 2,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q10",
+      "type": "qualitative",
+      "question": "What were Investment Management net revenues and why?",
+      "survives_cleaning": true,
+      "hit_rank": 2,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q11",
+      "type": "numeric_prose",
+      "question": "What were compensation and benefits expenses in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q12",
+      "type": "numeric_prose",
+      "question": "What severance costs did the 2025 workforce action cause?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q13",
+      "type": "qualitative",
+      "question": "What were non-compensation expenses in 2025 and why did they rise?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q14",
+      "type": "numeric_prose",
+      "question": "What was the provision for credit losses in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 3,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q15",
+      "type": "numeric_prose",
+      "question": "What were Equity net revenues in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 3,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q16",
+      "type": "numeric_table",
+      "question": "What were Wealth Management total client assets at year end 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 5,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q17",
+      "type": "numeric_table",
+      "question": "What were Wealth Management deposits at year end 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 4,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q18",
+      "type": "numeric_table",
+      "question": "What was the period-end weighted average cost of deposits?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q19",
+      "type": "numeric_prose",
+      "question": "How many employees did Morgan Stanley have at year end 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 5,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q20",
+      "type": "qualitative",
+      "question": "How does Morgan Stanley describe the composition of its balance sheet?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    }
+  ]
+}
