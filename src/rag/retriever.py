@@ -199,32 +199,48 @@ def _heading_chunk(chunks: list[tuple[str, dict]], heading: re.Pattern,
     return None
 
 
-def financial_statements_start(ticker: str) -> Optional[int]:
-    """chunk_index where Item 8 begins in the body, or None if not found."""
+# A real MD&A runs for many chunks (Apple's, the shortest seen, is 19). If
+# Item 8 starts sooner than this after Item 7, the headings are stubs in a
+# cross-reference 10-K (common for large banks: "Item 7 ... appears on pages
+# 45-160"), and the real sections sit elsewhere in the document.
+MIN_MDA_CHUNKS = 5
+
+
+def _filing_layout(ticker: str) -> tuple[list[tuple[str, dict]], Optional[int], Optional[int]]:
+    """
+    (chunks in filing order, MD&A start, Item 8 start). Both starts are None
+    when the headings are cross-reference stubs, so callers fall back to
+    treating the filing as one undivided document.
+    """
     collection = get_collection(ticker)
     if collection.count() == 0:
-        return None
+        return [], None, None
     got = collection.get(include=["documents", "metadatas"])
     chunks = sorted(zip(got["documents"], got["metadatas"]),
                     key=lambda dm: dm[1].get("chunk_index", 0))
-    return _heading_chunk(chunks, _ITEM8_HEADING, _TOC_AFTER_ITEM8)
+    mda = _heading_chunk(chunks, _MDA_HEADING, _TOC_AFTER_HEADING)
+    fs = _heading_chunk(chunks, _ITEM8_HEADING, _TOC_AFTER_ITEM8)
+    if mda is not None and fs is not None and fs - mda < MIN_MDA_CHUNKS:
+        print(f"[retriever] {ticker}: Item 7 and Item 8 headings are "
+              f"cross-reference stubs; searching the whole filing")
+        return chunks, None, None
+    return chunks, mda, fs
+
+
+def financial_statements_start(ticker: str) -> Optional[int]:
+    """chunk_index where Item 8 begins in the body, or None if not found."""
+    return _filing_layout(ticker)[2]
 
 
 def mda_opening_chunks(ticker: str, n: int = MDA_OPENING_CHUNKS) -> list[dict]:
     """
     The first n chunks of the MD&A body, in filing order, or [] if no MD&A
-    heading is found (e.g. a 10-Q, or a filing that words the heading oddly).
+    heading is found (e.g. a 10-Q, a filing that words the heading oddly, or
+    a cross-reference 10-K whose Item 7 is only a stub).
     """
     if n <= 0:
         return []
-    collection = get_collection(ticker)
-    if collection.count() == 0:
-        return []
-    got = collection.get(include=["documents", "metadatas"])
-    chunks = sorted(zip(got["documents"], got["metadatas"]),
-                    key=lambda dm: dm[1].get("chunk_index", 0))
-
-    start = _heading_chunk(chunks, _MDA_HEADING, _TOC_AFTER_HEADING)
+    chunks, start, _ = _filing_layout(ticker)
     if start is None:
         return []
 

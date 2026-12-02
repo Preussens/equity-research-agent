@@ -68,5 +68,16 @@ def test_quoted_cross_reference_is_not_the_heading(monkeypatch):
 def test_financial_statements_start_skips_toc(monkeypatch):
     toc8 = "Item 8. Financial Statements and Supplementary Data 31 Item 9. Changes in"
     body8 = "Item 8. Financial Statements and Supplementary Data Index to Consolidated Statements"
-    _use(monkeypatch, [toc8, "business", BODY, body8, "notes"])
-    assert retriever.financial_statements_start("T") == 3
+    mda_body = ["MD&A text"] * retriever.MIN_MDA_CHUNKS
+    _use(monkeypatch, [toc8, "business", BODY, *mda_body, body8, "notes"])
+    assert retriever.financial_statements_start("T") == 3 + retriever.MIN_MDA_CHUNKS
+
+
+def test_cross_reference_10k_stubs_disable_both_steps(monkeypatch):
+    stub7 = ("Item 7. Management's Discussion and Analysis of Financial Condition. "
+             "Management's discussion and analysis appears on pages 45-160.")
+    stub8 = ("Item 8. Financial Statements and Supplementary Data. The Consolidated "
+             "Financial Statements appear on pages 161-300.")
+    _use(monkeypatch, [TOC, "business", stub7 + " " + stub8, "annual report", "MD&A", "notes"])
+    assert retriever.financial_statements_start("T") is None
+    assert retriever.mda_opening_chunks("T", 3) == []

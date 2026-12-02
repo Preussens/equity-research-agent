@@ -1,5 +1,30 @@
 # Dev log
 
+## 2026-12-02 (part 6) — A bank as the fourth held-out filing
+
+Costco had settled three decisions, so I added a fourth filing from a different kind of business: JPMorgan Chase's 2025 10-K. A bank has no gross margin or product sales; its thesis rests on net interest income, credit costs (provision, charge-offs, allowance) and capital (CET1, tangible book value). The 20 questions cover those. The filing is also ~1.4M characters, four times the tech 10-Ks.
+
+| | Apple | Microsoft | Costco | JPMorgan (held-out) |
+| --- | --- | --- | --- | --- |
+| Question as query, hit@5 | 95% | 75% | 90% | 30% |
+| Reaches the LLM | 95% | 70% | 45% | **25%** |
+
+### 18. A cross-reference 10-K switched off the MD&A
+
+**What went wrong.** The first score was 10% reaching the LLM, with 15% hit@5.
+
+**Why.** JPMorgan files a *cross-reference* 10-K, a format many large banks use. Its "Item 7" and "Item 8" headings are stubs, both in one chunk (147 of 1,060), saying where in the annual report each section appears; the real MD&A comes later. The heading detection from #17 accepted the stubs, so the two structural steps did the opposite of their purpose. The MD&A step reserved 8 slots for the stub chunks, and the narrative-only search (#16) cut the filing off at chunk 147, excluding the entire MD&A.
+
+**How it was found.** By following #17's lesson: checking where each structural step fired on the new filing before trusting its score. I didn't look at which questions missed.
+
+**Fix.** A sanity rule that knows nothing about JPMorgan: a real MD&A spans many chunks (the shortest seen, Apple's, is 19), so if Item 8 starts fewer than 5 chunks after Item 7, the headings are stubs. Both steps then stand down: no reserved MD&A chunks, and search covers the whole filing. A test covers the stub layout, and the other three filings are unchanged.
+
+**Result.** JPMorgan 10% → 25% reaching the LLM; hit@5 15% → 30%. That's the honest number for a bank right now. Even searching with the exact question finds under a third of the facts, against 75–95% elsewhere. Likely causes, none tested yet: four times as many chunks competing for each query, and a narrative made of many similar segment write-ups ("net income was … up …" once per business line).
+
+**Held-out status.** JPMorgan is now the held-out set; Costco becomes tuning data (eval/README.md). JPMorgan has been scored twice, around one structural bug fix, and its misses haven't been read.
+
+**Lesson.** Standard forms aren't standard. "Item 7" can be a 50-page section or a one-line pointer, so check a structural step's assumptions (here, that a section has length) before using it.
+
 ## 2026-12-02 (part 5) — Sharper queries, searched over the narrative only
 
 One query per standard 10-K item an analyst pulls (revenue, segments, regions, margins, operating income, EPS, expenses, tax rate, cash flow, capex, buybacks, cash and debt, employees, operating metrics, risks), searched only over Items 1–7. Also a correction to #14: its MD&A step had never applied to Costco.
@@ -403,7 +428,9 @@ The biggest lesson: passing tests and a clean run proved nothing. Every serious 
 - [x] Would more specific, company-agnostic queries close the search/pipeline gap? Only when searched over the narrative (#16): Costco 30% → 45%. The gap (90% vs 45%) remains.
 - [ ] Should the MD&A opening reserve fewer chunks? On Costco it displaced better search results (#17).
 - [x] Which third filing is the next held-out set? Costco FY2026 (#13): 25% reaches the LLM.
-- [ ] A bank 10-K (no gross margin, net interest income instead) as a fourth held-out set: needed before the next tuning round (#16).
+- [x] A bank 10-K as a fourth held-out set (#18): JPMorgan, 25% reaching the LLM.
+- [ ] For cross-reference 10-Ks, can the real MD&A be found (e.g. its running "Management's discussion and analysis" page headers) so both structural steps work again?
+- [ ] Why does search with the exact question find only 30% on JPMorgan? Filing length, or many look-alike segment write-ups?
 - [ ] Why does the product-sales table (iPhone, Services, Mac) still miss every query?
 - [ ] Does more 10-K context actually make the brief better? Needs a real run and an answer-quality eval.
 - [x] Would hybrid BM25 + vector search fix number-heavy tables that embeddings rank poorly? Largely yes for search (#15).

@@ -1,0 +1,175 @@
+{
+  "dataset": "jpm_10k_fy2025",
+  "run_at": "2026-12-02T15:49:57",
+  "summary": {
+    "n_questions": 20,
+    "survives_cleaning": 1.0,
+    "hit@1": 0.05,
+    "hit@3": 0.05,
+    "hit@5": 0.3,
+    "in_pipeline_context": 0.25,
+    "context_tokens_est": 8468
+  },
+  "questions": [
+    {
+      "id": "q01",
+      "type": "numeric_prose",
+      "question": "What was JPMorgan Chase's net income and EPS in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q02",
+      "type": "numeric_prose",
+      "question": "What were the firm's ROE and ROTCE in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q03",
+      "type": "numeric_prose",
+      "question": "What was total net revenue in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q04",
+      "type": "qualitative",
+      "question": "What was net interest income in 2025 and what drove it?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q05",
+      "type": "numeric_prose",
+      "question": "What was net interest income excluding Markets?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q06",
+      "type": "numeric_prose",
+      "question": "What was noninterest revenue in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q07",
+      "type": "qualitative",
+      "question": "What was noninterest expense in 2025 and why did it rise?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q08",
+      "type": "numeric_prose",
+      "question": "What was the provision for credit losses in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 4,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q09",
+      "type": "qualitative",
+      "question": "How did the Apple Card transaction affect the allowance for credit losses?",
+      "survives_cleaning": true,
+      "hit_rank": 4,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q10",
+      "type": "numeric_prose",
+      "question": "What was the total allowance for credit losses at year end 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 4,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q11",
+      "type": "qualitative",
+      "question": "What were nonperforming assets at year end 2025 and why did they rise?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q12",
+      "type": "numeric_prose",
+      "question": "How much did average loans and deposits grow in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q13",
+      "type": "numeric_prose",
+      "question": "What were the firm's CET1 capital and CET1 ratios at year end 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q14",
+      "type": "numeric_prose",
+      "question": "What was tangible book value per share at year end 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q15",
+      "type": "numeric_table",
+      "question": "What was the firm's overhead ratio in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q16",
+      "type": "numeric_table",
+      "question": "What were cash dividends declared per share in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q17",
+      "type": "numeric_table",
+      "question": "How much common stock did JPMorgan Chase repurchase in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": 4,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q18",
+      "type": "numeric_prose",
+      "question": "How much did Markets revenue grow in 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q19",
+      "type": "numeric_prose",
+      "question": "How many employees did JPMorgan Chase have at year end 2025?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q20",
+      "type": "qualitative",
+      "question": "How does JPMorgan Chase describe the risk from a low interest rate environment?",
+      "survives_cleaning": true,
+      "hit_rank": 4,
+      "in_pipeline_context": false
+    }
+  ]
+}

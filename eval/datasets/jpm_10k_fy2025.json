@@ -1,0 +1,152 @@
+{
+  "name": "jpm_10k_fy2025",
+  "description": "Held-out set #3: questions answerable from JPMorgan Chase's 2025 Form 10-K (filed 2026-02-13). A bank: no gross margin; net interest income, credit costs and capital instead. ~4x the length of the tech 10-Ks. Written before any retrieval change was tested against it; score only, don't study misses until a decision is recorded in DEVLOG. 'evidence' is a verbatim quote from the filing (compared after eval.filing_text.normalise). Answers verified against the filing text by hand.",
+  "ticker": "JPM",
+  "cik": "0000019617",
+  "accession_number": "0001628280-26-008131",
+  "form_type": "10-K",
+  "filing_date": "2026-02-13",
+  "source_url": "https://www.sec.gov/Archives/edgar/data/19617/000162828026008131/jpm-20251231.htm",
+  "items": [
+    {
+      "id": "q01",
+      "question": "What was JPMorgan Chase's net income and EPS in 2025?",
+      "answer": "$57.0 billion, down 2%; EPS $20.02",
+      "evidence": "jpmorganchase reported net income of $57.0 billion for 2025, down 2%, earnings per share of $20.02",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q02",
+      "question": "What were the firm's ROE and ROTCE in 2025?",
+      "answer": "ROE 17%, ROTCE 20%",
+      "evidence": "roe of 17% and rotce of 20%",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q03",
+      "question": "What was total net revenue in 2025?",
+      "answer": "$182.4 billion, up 3%",
+      "evidence": "total net revenue was $182.4 billion, up 3%",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q04",
+      "question": "What was net interest income in 2025 and what drove it?",
+      "answer": "$95.4 billion, up 3%, driven by higher Markets NII, card revolving balances, wholesale deposits and securities activity",
+      "evidence": "of $95.4 billion, up 3%, driven by higher markets net interest income",
+      "type": "qualitative"
+    },
+    {
+      "id": "q05",
+      "question": "What was net interest income excluding Markets?",
+      "answer": "$92.6 billion, flat year on year",
+      "evidence": "nii excluding markets was $92.6 billion, flat when compared with the prior year",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q06",
+      "question": "What was noninterest revenue in 2025?",
+      "answer": "$87.0 billion, up 2%",
+      "evidence": "was $87.0 billion, up 2%, reflecting higher markets noninterest revenue",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q07",
+      "question": "What was noninterest expense in 2025 and why did it rise?",
+      "answer": "$95.6 billion, up 4%, mainly higher compensation including more employees",
+      "evidence": "noninterest expense was $95.6 billion, up 4%, driven by higher compensation expense",
+      "type": "qualitative"
+    },
+    {
+      "id": "q08",
+      "question": "What was the provision for credit losses in 2025?",
+      "answer": "$14.2 billion; net charge-offs $9.8 billion, up $1.2 billion",
+      "evidence": "the provision for credit losses was $14.2 billion. net charge-offs were $9.8 billion, up $1.2 billion",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q09",
+      "question": "How did the Apple Card transaction affect the allowance for credit losses?",
+      "answer": "$2.2 billion of the $3.3 billion consumer reserve build related to the Apple Card transaction",
+      "evidence": "which included $2.2 billion related to the apple card transaction",
+      "type": "qualitative"
+    },
+    {
+      "id": "q10",
+      "question": "What was the total allowance for credit losses at year end 2025?",
+      "answer": "$31.2 billion; loan loss coverage ratio 1.83%",
+      "evidence": "the total allowance for credit losses was $31.2 billion at december 31, 2025",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q11",
+      "question": "What were nonperforming assets at year end 2025 and why did they rise?",
+      "answer": "$10.4 billion, up 11%, driven by higher consumer nonaccrual loans (California wildfires) and wholesale downgrades",
+      "evidence": "the firm's nonperforming assets totaled $10.4 billion at december 31, 2025, up 11%",
+      "type": "qualitative"
+    },
+    {
+      "id": "q12",
+      "question": "How much did average loans and deposits grow in 2025?",
+      "answer": "Average loans $1.4 trillion, up 6%; average deposits $2.5 trillion, up 5%",
+      "evidence": "firmwide average loans of $1.4 trillion were up 6%",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q13",
+      "question": "What were the firm's CET1 capital and CET1 ratios at year end 2025?",
+      "answer": "CET1 capital $288.5 billion; standardized 14.6%, advanced 14.1%",
+      "evidence": "cet1 capital was $288.5 billion, and the standardized and advanced cet1 ratios were 14.6% and 14.1%",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q14",
+      "question": "What was tangible book value per share at year end 2025?",
+      "answer": "$107.56, up 10.5%",
+      "evidence": "tbvps grew 10.5%, ending 2025 at $107.56",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q15",
+      "question": "What was the firm's overhead ratio in 2025?",
+      "answer": "52%, unchanged from 2024",
+      "evidence": "overhead ratio 52 52 55",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q16",
+      "question": "What were cash dividends declared per share in 2025?",
+      "answer": "$5.80, up from $4.80",
+      "evidence": "cash dividends declared per share 5.80 4.80 4.10",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q17",
+      "question": "How much common stock did JPMorgan Chase repurchase in 2025?",
+      "answer": "114.4 million shares for $31.6 billion",
+      "evidence": "full year 114,408,296 $276.55 $31,640",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q18",
+      "question": "How much did Markets revenue grow in 2025?",
+      "answer": "$35.8 billion, up 19%; Equity Markets up 33%",
+      "evidence": "markets revenue was $35.8 billion, up 19%",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q19",
+      "question": "How many employees did JPMorgan Chase have at year end 2025?",
+      "answer": "318,512, in 66 countries",
+      "evidence": "jpmorganchase had 318,512 employees globally",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q20",
+      "question": "How does JPMorgan Chase describe the risk from a low interest rate environment?",
+      "answer": "Compressed net interest margins, adverse depositor behaviour and lower MSR values",
+      "evidence": "a low or negative interest rate environment could cause: • compressed net interest margins",
+      "type": "qualitative"
+    }
+  ]
+}

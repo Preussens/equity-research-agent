@@ -15,7 +15,8 @@ It scores the SEC RAG layer against 20-question ground-truth sets, each question
 | --- | --- |
 | `datasets/aapl_10k_fy2026.json` | Tuning set: chunk size, context size and queries were chosen on it (default) |
 | `datasets/msft_10k_fy2026.json` | Former held-out set. Its misses were studied to choose the current queries (DEVLOG #12), so it now counts as tuning data |
-| `datasets/cost_10k_fy2026.json` | **Held-out set** (a retailer): don't look at its chunks or misses when choosing a change, only at its score (DEVLOG #13) |
+| `datasets/cost_10k_fy2026.json` | Former held-out set (a retailer). It settled three decisions by score (DEVLOG #14-16), so it now counts as tuning data, though its misses are still unexamined |
+| `datasets/jpm_10k_fy2025.json` | **Held-out set** (a bank, cross-reference 10-K, ~4x longer): don't look at its chunks or misses when choosing a change, only at its score (DEVLOG #18) |
 
 Run the others with `--dataset eval/datasets/<file>.json`. Score every change on all three. Only the held-out score tells you whether a change generalises; once you tune using its misses, retire it to tuning data and add a fresh filing.
 
