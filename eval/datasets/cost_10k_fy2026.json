@@ -1,0 +1,152 @@
+{
+  "name": "cost_10k_fy2026",
+  "description": "Held-out set #2: questions answerable from Costco's FY2026 Form 10-K (fiscal year ended 2026-08-30). A retailer, unlike the two tech filings. Written before any retrieval change was tested against it, and not to be used for tuning until a decision is recorded in DEVLOG. 'evidence' is a verbatim quote from the filing (compared after eval.filing_text.normalise). Dollar amounts in millions unless stated. Answers verified against the filing text by hand.",
+  "ticker": "COST",
+  "cik": "0000909832",
+  "accession_number": "0000909832-26-000093",
+  "form_type": "10-K",
+  "filing_date": "2026-10-07",
+  "source_url": "https://www.sec.gov/Archives/edgar/data/909832/000090983226000093/cost-20260830.htm",
+  "items": [
+    {
+      "id": "q01",
+      "question": "What were Costco's net sales in fiscal 2026 and how fast did they grow?",
+      "answer": "$297,247 million, up 10%",
+      "evidence": "net sales increased 10% to $297,247, driven by an increase in comparable sales and sales at new warehouses",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q02",
+      "question": "How much did total company comparable sales increase in fiscal 2026?",
+      "answer": "8% (7% excluding foreign-currency and gasoline price changes)",
+      "evidence": "increases in comparable sales (1) : u.s. 8% 6% 4% canada 8% 5% 7% other international 10% 5% 8% total company 8%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q03",
+      "question": "What drove comparable sales growth in fiscal 2026?",
+      "answer": "A 5% increase in average ticket and 3% in shopping frequency",
+      "evidence": "comparable sales were positively impacted by increases of 5% in average ticket and 3% in shopping frequency",
+      "type": "qualitative"
+    },
+    {
+      "id": "q04",
+      "question": "How fast did digitally-enabled comparable sales grow?",
+      "answer": "21%",
+      "evidence": "digitally-enabled comparable sales increased 21% during 2026",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q05",
+      "question": "What was membership fee revenue in fiscal 2026?",
+      "answer": "$5,907 million, up from $5,323 million",
+      "evidence": "membership fees $5,907 $5,323 $4,828",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q06",
+      "question": "Why did membership fee revenue increase in fiscal 2026?",
+      "answer": "New member sign-ups, membership fee increases and upgrades to executive membership",
+      "evidence": "membership fee revenue increased 11% in 2026, driven by new member sign-ups, membership fee increases, and upgrades to executive memberships",
+      "type": "qualitative"
+    },
+    {
+      "id": "q07",
+      "question": "What were Costco's member renewal rates at the end of fiscal 2026?",
+      "answer": "92.3% in the U.S. and Canada, 89.8% worldwide",
+      "evidence": "member renewal rates were 92.3% in the u.s. and canada and 89.8% worldwide",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q08",
+      "question": "How many paid members did Costco have at fiscal year end 2026?",
+      "answer": "84.1 million paid members, 150.4 million total cardholders",
+      "evidence": "paid members 1 84,100 81,000 76,200",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q09",
+      "question": "What was Costco's gross margin percentage in fiscal 2026?",
+      "answer": "11.09%, down from 11.12%",
+      "evidence": "gross margin percentage 11.09% 11.12% 10.92%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q10",
+      "question": "How did gasoline prices affect the gross margin percentage?",
+      "answer": "It fell three basis points, but excluding gasoline price inflation it was 11.22%, up 10 basis points",
+      "evidence": "excluding the impact of gasoline price inflation on net sales, gross margin percentage was 11.22%, an increase of 10 basis points",
+      "type": "qualitative"
+    },
+    {
+      "id": "q11",
+      "question": "What were SG&A expenses as a percentage of net sales in fiscal 2026?",
+      "answer": "9.15%, down from 9.25%",
+      "evidence": "sg&a expenses as a percentage of net sales 9.15% 9.25% 9.14%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q12",
+      "question": "What were Costco's net income and diluted EPS in fiscal 2026?",
+      "answer": "$9,226 million, $20.76 per diluted share, up 14%",
+      "evidence": "net income increased 14% to $9,226, $20.76 per diluted share",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q13",
+      "question": "What was Costco's effective tax rate in fiscal 2026?",
+      "answer": "24.7%, compared to 25.1% in 2025",
+      "evidence": "the effective tax rate in 2026 was 24.7%, compared to 25.1% in 2025",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q14",
+      "question": "How many warehouses did Costco operate at the end of fiscal 2026?",
+      "answer": "939, up from 914",
+      "evidence": "costco operated 939, 914, and 890 warehouses worldwide",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q15",
+      "question": "How many new warehouses did Costco open in fiscal 2026?",
+      "answer": "28 including three relocations, 25 net new (18 U.S., 5 Canada, 2 Other International)",
+      "evidence": "we opened 28 new warehouses, including three relocations, for a total of 25 net new warehouses",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q16",
+      "question": "How did the Supreme Court ruling on IEEPA tariffs affect Costco?",
+      "answer": "It began filing for refunds and received $184 million in fiscal 2026, partly invested in lower prices",
+      "evidence": "during 2026, we began filing for refunds and received $184",
+      "type": "qualitative"
+    },
+    {
+      "id": "q17",
+      "question": "How much cash did operating activities provide in fiscal 2026, and why did it increase?",
+      "answer": "$15,817 million vs $13,335 million, on higher operating income and reduced net investment in inventories",
+      "evidence": "net cash provided by operating activities totaled $15,817 in 2026, compared to $13,335 in 2025",
+      "type": "qualitative"
+    },
+    {
+      "id": "q18",
+      "question": "How much stock did Costco repurchase in fiscal 2026?",
+      "answer": "891,000 shares at an average $950.90, totaling $847 million",
+      "evidence": "we repurchased 891,000 and 943,000 shares of common stock, at an average price per share of $950.90 and $957.66, totaling $847 and $903",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q19",
+      "question": "How many employees did Costco have at the end of fiscal 2026?",
+      "answer": "355,000 worldwide",
+      "evidence": "total employees 355,000 341,000 333,000",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q20",
+      "question": "How does Costco describe its dependence on U.S. and Canadian operations?",
+      "answer": "They were 86% of net sales and 83% of operating income; California was 26% of U.S. net sales",
+      "evidence": "which comprised 86% and 83% of net sales and operating income in 2026",
+      "type": "qualitative"
+    }
+  ]
+}
