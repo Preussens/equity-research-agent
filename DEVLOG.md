@@ -1,5 +1,40 @@
 # Dev log
 
+## 2026-12-02 (part 3) — Always include the opening of MD&A
+
+Most 10-Ks open MD&A (Item 7) with the year's summary: highlights, the headline results table, revenue by segment or product. On the tuning filings that is where many missed facts sit: Microsoft's highlights begin ~1.9k characters after the Item 7 heading, Apple's net-sales and product tables ~5–6k after. So instead of hoping a query matches them, the retriever now finds the MD&A heading and always passes its first chunks to the thesis agent.
+
+| | Apple | Microsoft | Costco (held-out) |
+| --- | --- | --- | --- |
+| Before (12 query chunks) | 75% | 50% | 25% |
+| After (8 MD&A + 12 query chunks) | **95%** | **60%** | **35%** |
+| Context tokens | 4,200 → 7,000 | 4,200 → 7,000 | 4,150 → 7,000 |
+
+### 14. Position beats similarity for the summary section
+
+**Problem.** The summary at the start of MD&A is dense with exactly the figures a thesis needs, but its chunks mix many topics, so no single query ranks them first (the same blur as in #5).
+
+**Fix.** `retriever.mda_opening_chunks` finds the Item 7 heading in the body. The table-of-contents entry for the same heading is followed by "Item 7A" and is skipped. It returns the next chunks in filing order, ranked ahead of every query so they always get a slot. No reindex was needed, since every chunk already stores its position. The eval's search-with-the-question measure (hit@k) leaves them out, so it still measures search alone.
+
+**Choosing the size, on Apple and Microsoft only:**
+
+| MD&A chunks | Total chunks | Apple | Microsoft |
+| --- | --- | --- | --- |
+| 0 | 12 | 75% | 50% |
+| 4 | 12 (taken from queries) | 50% | 60% |
+| 8 | 12 (taken from queries) | 70% | 20% |
+| 4 | 16 | 75% | 60% |
+| 8 | 20 | 95% | 60% |
+| 0, control | 20 query chunks | 75% | 55% |
+
+Taking slots from the queries made things worse: the queries still find what the opening doesn't cover (buybacks, liquidity, risks). Adding the opening on top helped, and the control shows it isn't just more context: 20 query chunks at the same token count gave 75% and 55%.
+
+**Held-out check.** Costco was scored once, after the setting was fixed: 25% → 35%. Its misses weren't examined, so it stays held-out.
+
+**Cost.** ~2,800 more input tokens per run, about $0.01.
+
+**Lesson.** Some information is found by where it sits, not what it says. Documents with a standard structure let you skip search for the parts you always need.
+
 ## 2026-12-02 (part 2) — A clean held-out filing: Costco
 
 Microsoft stopped being a clean test once I used its misses to reword the queries (#12). I wrote a third 20-question set from Costco's FY2026 10-K (filed 2026-10-07). It's a retailer with its own measures (comparable sales, membership fees, renewal rates, warehouse count). I scored it once, with nothing changed, and looked only at the summary scores.
@@ -279,7 +314,8 @@ The biggest lesson: passing tests and a clean run proved nothing. Every serious 
 ## Open questions
 
 - [x] Does 75% hold on a held-out filing from another company? No: 40% on Microsoft, 50% after neutral query wording (#12).
-- [ ] Do the highlights bullets and summary table at the top of MD&A need section-aware retrieval (always include them) rather than better queries?
+- [x] Do the highlights bullets and summary table at the top of MD&A need section-aware retrieval? Yes (#14): always including the MD&A opening took Costco 25% → 35%.
+- [ ] Costco is still at 35%, and search with the exact question finds only 55%: try hybrid BM25 + vector search next, judged on Costco.
 - [x] Which third filing is the next held-out set? Costco FY2026 (#13): 25% reaches the LLM.
 - [ ] A bank 10-K (no gross margin, net interest income instead) as a fourth, harder held-out set?
 - [ ] Why does the product-sales table (iPhone, Services, Mac) still miss every query?
