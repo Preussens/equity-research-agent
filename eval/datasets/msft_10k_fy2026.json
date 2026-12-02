@@ -1,0 +1,152 @@
+{
+  "name": "msft_10k_fy2026",
+  "description": "Held-out set: questions answerable from Microsoft's FY2026 Form 10-K (fiscal year ended 2026-06-30). Written after chunking and query settings were tuned on aapl_10k_fy2026, and never used for tuning, so it measures whether those settings generalise. 'evidence' is a verbatim quote from the filing (compared after eval.filing_text.normalise). Answers verified against the filing text by hand.",
+  "ticker": "MSFT",
+  "cik": "0000789019",
+  "accession_number": "0001193125-26-323660",
+  "form_type": "10-K",
+  "filing_date": "2026-07-29",
+  "source_url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323660/msft-20260630.htm",
+  "items": [
+    {
+      "id": "q01",
+      "question": "What was Microsoft's total revenue in fiscal 2026 and how fast did it grow?",
+      "answer": "$331,839 million, up 18% from $281,724 million",
+      "evidence": "revenue $331,839 $281,724 18%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q02",
+      "question": "What was Microsoft's operating income in fiscal 2026?",
+      "answer": "$155,237 million, up 21%",
+      "evidence": "operating income 155,237 128,528 21%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q03",
+      "question": "What were net income and diluted EPS in fiscal 2026?",
+      "answer": "Net income $133,749 million (up 31%); diluted EPS $17.95 (up 32%)",
+      "evidence": "net income 133,749 101,832 31% diluted earnings per share 17.95 13.64 32%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q04",
+      "question": "What was Microsoft Cloud revenue in fiscal 2026?",
+      "answer": "$214.4 billion, up 27%",
+      "evidence": "microsoft cloud revenue increased 27% to $214.4 billion",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q05",
+      "question": "How much did commercial remaining performance obligation grow?",
+      "answer": "Up 84% to $678 billion",
+      "evidence": "commercial remaining performance obligation increased 84% to $678 billion",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q06",
+      "question": "What was Productivity and Business Processes segment revenue in fiscal 2026?",
+      "answer": "$139,996 million, up 16%",
+      "evidence": "productivity and business processes revenue $139,996 $120,810 16%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q07",
+      "question": "What was Intelligent Cloud segment revenue in fiscal 2026?",
+      "answer": "$137,791 million, up 30%",
+      "evidence": "intelligent cloud revenue $137,791 $106,265 30%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q08",
+      "question": "How did More Personal Computing segment revenue change in fiscal 2026?",
+      "answer": "Down 1% to $54,052 million",
+      "evidence": "more personal computing revenue $54,052 $54,649 (1)%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q09",
+      "question": "What was Intelligent Cloud segment operating income in fiscal 2026?",
+      "answer": "$56,972 million, up from $44,589 million",
+      "evidence": "operating income $56,972 $44,589 28%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q10",
+      "question": "How fast did Azure and other cloud services revenue grow, and why?",
+      "answer": "41%, driven by demand for services across the platform with growth across all workloads",
+      "evidence": "azure and other cloud services revenue grew 41% driven by demand for services across the platform",
+      "type": "qualitative"
+    },
+    {
+      "id": "q11",
+      "question": "What drove Microsoft 365 commercial cloud revenue growth?",
+      "answer": "Up 17%, with higher revenue per user driven by Microsoft 365 Copilot and Microsoft 365 E5",
+      "evidence": "microsoft 365 commercial cloud revenue grew 17% with growth in revenue per user driven by microsoft 365 copilot and microsoft 365 e5",
+      "type": "qualitative"
+    },
+    {
+      "id": "q12",
+      "question": "Why did Microsoft Cloud gross margin percentage decline in fiscal 2026?",
+      "answer": "Fell to 66% due to investments in AI infrastructure and growing AI product usage",
+      "evidence": "microsoft cloud gross margin percentage decreased to 66% driven by continued investments in ai infrastructure and growing ai product usage",
+      "type": "qualitative"
+    },
+    {
+      "id": "q13",
+      "question": "Why did Xbox revenue fall in fiscal 2026?",
+      "answer": "Down $1.7 billion or 7% on declines in Xbox content and services and Xbox hardware",
+      "evidence": "xbox revenue decreased $1.7 billion or 7% driven by declines in xbox content and services and xbox hardware",
+      "type": "qualitative"
+    },
+    {
+      "id": "q14",
+      "question": "How much did research and development expenses increase in fiscal 2026, and why?",
+      "answer": "Up $3.1 billion or 9%, driven by compute capacity, AI talent and data, plus Xbox impairment",
+      "evidence": "research and development expenses increased $3.1 billion or 9% driven by continued investments in compute capacity, ai talent, and data",
+      "type": "qualitative"
+    },
+    {
+      "id": "q15",
+      "question": "What were sales and marketing expenses in fiscal 2026?",
+      "answer": "$26,710 million, up 4%",
+      "evidence": "sales and marketing $26,710 $25,654 4%",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q16",
+      "question": "How much cash did Microsoft generate from operations in fiscal 2026?",
+      "answer": "$182.9 billion, up $46.8 billion",
+      "evidence": "cash from operations increased $46.8 billion to $182.9 billion",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q17",
+      "question": "How much did Microsoft spend on share repurchases in fiscal 2026?",
+      "answer": "36 million shares for $16,719 million",
+      "evidence": "total 36 $16,719 31 $13,000",
+      "type": "numeric_table"
+    },
+    {
+      "id": "q18",
+      "question": "How much cash and short-term investments did Microsoft hold at fiscal year end 2026?",
+      "answer": "$76.8 billion, down from $94.6 billion",
+      "evidence": "cash, cash equivalents, and short-term investments totaled $76.8 billion and $94.6 billion",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q19",
+      "question": "How many full-time employees did Microsoft have at June 30, 2026?",
+      "answer": "Approximately 223,000",
+      "evidence": "we employed approximately 223,000 people on a full-time basis",
+      "type": "numeric_prose"
+    },
+    {
+      "id": "q20",
+      "question": "How does Microsoft describe the risk of its AI infrastructure investments?",
+      "answer": "Investments at significant scale on an accelerated timeline need increasing capex and are made ahead of fully developed revenue streams",
+      "evidence": "require substantial and increasing capital expenditures and continued access to capital, and are in advance of fully developed revenue streams",
+      "type": "qualitative"
+    }
+  ]
+}

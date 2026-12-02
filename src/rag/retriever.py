@@ -56,20 +56,25 @@ LEGACY_ANALYSIS_QUERIES = [
 ]
 
 # Queries phrased the way 10-K MD&A and risk sections are written, one per
-# topic an equity thesis needs. Deliberately company-agnostic.
+# topic an equity thesis needs. Company-agnostic: no one issuer's vocabulary
+# ("net sales", "product category" and "products and services" are Apple's;
+# Microsoft says "revenue" and reports by segment). Checked on a held-out
+# filing (eval/datasets/msft_10k_fy2026.json): 40% -> 50% of facts reach the
+# LLM, with Apple unchanged at 75%.
 ANALYSIS_QUERIES = [
-    "net sales by product category and change from prior year",
-    "net sales by reportable segment and geographic region",
-    "gross margin and gross margin percentage for products and services",
-    "operating expenses research and development selling general and administrative",
-    "factors that drove the increase or decrease in net sales",
+    "revenue or net sales by product, service or segment and change from prior year",
+    "revenue by reportable segment and geographic region",
+    "gross margin and gross margin percentage",
+    "operating expenses research and development sales marketing general and administrative",
+    "factors that drove the increase or decrease in revenue",
     "share repurchases and dividends returned to shareholders",
     "liquidity cash marketable securities and debt",
     "risk factors competition regulation international trade",
 ]
 
 # What the thesis agent receives from the filing (see select_context_chunks).
-# 12 x 1500-char chunks ≈ 4.2K tokens; chosen with eval/ (15/20 facts reach it).
+# 12 x 1500-char chunks ≈ 4.2K tokens; chosen with eval/ (AAPL 15/20 facts reach
+# it; held-out MSFT 10/20). 16 chunks gained nothing on either filing.
 CONTEXT_CHUNKS = 12         # chunks passed to the LLM
 CONTEXT_CHARS = None        # per-chunk character cap; None = whole chunk
 

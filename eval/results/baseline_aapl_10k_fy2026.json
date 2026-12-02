@@ -1,6 +1,6 @@
 {
   "dataset": "aapl_10k_fy2026",
-  "run_at": "2026-12-01T21:27:48",
+  "run_at": "2026-12-02T14:20:12",
   "summary": {
     "n_questions": 20,
     "survives_cleaning": 1.0,
@@ -8,7 +8,7 @@
     "hit@3": 0.55,
     "hit@5": 0.75,
     "in_pipeline_context": 0.75,
-    "context_tokens_est": 4211
+    "context_tokens_est": 4160
   },
   "questions": [
     {

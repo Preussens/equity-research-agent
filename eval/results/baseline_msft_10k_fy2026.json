@@ -1,0 +1,175 @@
+{
+  "dataset": "msft_10k_fy2026",
+  "run_at": "2026-12-02T14:20:17",
+  "summary": {
+    "n_questions": 20,
+    "survives_cleaning": 1.0,
+    "hit@1": 0.4,
+    "hit@3": 0.6,
+    "hit@5": 0.65,
+    "in_pipeline_context": 0.5,
+    "context_tokens_est": 4208
+  },
+  "questions": [
+    {
+      "id": "q01",
+      "type": "numeric_table",
+      "question": "What was Microsoft's total revenue in fiscal 2026 and how fast did it grow?",
+      "survives_cleaning": true,
+      "hit_rank": 4,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q02",
+      "type": "numeric_table",
+      "question": "What was Microsoft's operating income in fiscal 2026?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q03",
+      "type": "numeric_table",
+      "question": "What were net income and diluted EPS in fiscal 2026?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q04",
+      "type": "numeric_prose",
+      "question": "What was Microsoft Cloud revenue in fiscal 2026?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q05",
+      "type": "numeric_prose",
+      "question": "How much did commercial remaining performance obligation grow?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q06",
+      "type": "numeric_table",
+      "question": "What was Productivity and Business Processes segment revenue in fiscal 2026?",
+      "survives_cleaning": true,
+      "hit_rank": 3,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q07",
+      "type": "numeric_table",
+      "question": "What was Intelligent Cloud segment revenue in fiscal 2026?",
+      "survives_cleaning": true,
+      "hit_rank": 3,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q08",
+      "type": "numeric_table",
+      "question": "How did More Personal Computing segment revenue change in fiscal 2026?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q09",
+      "type": "numeric_table",
+      "question": "What was Intelligent Cloud segment operating income in fiscal 2026?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q10",
+      "type": "qualitative",
+      "question": "How fast did Azure and other cloud services revenue grow, and why?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q11",
+      "type": "qualitative",
+      "question": "What drove Microsoft 365 commercial cloud revenue growth?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q12",
+      "type": "qualitative",
+      "question": "Why did Microsoft Cloud gross margin percentage decline in fiscal 2026?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q13",
+      "type": "qualitative",
+      "question": "Why did Xbox revenue fall in fiscal 2026?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q14",
+      "type": "qualitative",
+      "question": "How much did research and development expenses increase in fiscal 2026, and why?",
+      "survives_cleaning": true,
+      "hit_rank": 1,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q15",
+      "type": "numeric_table",
+      "question": "What were sales and marketing expenses in fiscal 2026?",
+      "survives_cleaning": true,
+      "hit_rank": 2,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q16",
+      "type": "numeric_prose",
+      "question": "How much cash did Microsoft generate from operations in fiscal 2026?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q17",
+      "type": "numeric_table",
+      "question": "How much did Microsoft spend on share repurchases in fiscal 2026?",
+      "survives_cleaning": true,
+      "hit_rank": 2,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q18",
+      "type": "numeric_prose",
+      "question": "How much cash and short-term investments did Microsoft hold at fiscal year end 2026?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": true
+    },
+    {
+      "id": "q19",
+      "type": "numeric_prose",
+      "question": "How many full-time employees did Microsoft have at June 30, 2026?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    },
+    {
+      "id": "q20",
+      "type": "qualitative",
+      "question": "How does Microsoft describe the risk of its AI infrastructure investments?",
+      "survives_cleaning": true,
+      "hit_rank": null,
+      "in_pipeline_context": false
+    }
+  ]
+}

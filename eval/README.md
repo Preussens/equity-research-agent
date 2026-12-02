@@ -9,13 +9,21 @@ python -m eval.run_retrieval_eval                  # score and compare with the 
 python -m eval.run_retrieval_eval --save-baseline  # record a new baseline
 ```
 
-It scores the SEC RAG layer on `datasets/aapl_10k_fy2026.json`: 20 questions about Apple's FY2026 10-K, each with the answer and a verbatim evidence quote from the filing.
+It scores the SEC RAG layer against 20-question ground-truth sets, each question with the answer and a verbatim evidence quote from the filing:
+
+| Dataset | Role |
+| --- | --- |
+| `datasets/aapl_10k_fy2026.json` | Tuning set: chunk size, context size and queries were chosen on it (default) |
+| `datasets/msft_10k_fy2026.json` | Former held-out set. Its misses were studied to choose the current queries (DEVLOG #12), so it now counts as tuning data |
+| `datasets/cost_10k_fy2026.json` | **Held-out set** (a retailer): don't look at its chunks or misses when choosing a change, only at its score (DEVLOG #13) |
+
+Run the others with `--dataset eval/datasets/<file>.json`. Score every change on all three. Only the held-out score tells you whether a change generalises; once you tune using its misses, retire it to tuning data and add a fresh filing.
 
 | Metric | Question it answers |
 | --- | --- |
 | `survives_cleaning` | Is the evidence still in the text the pipeline indexes? |
 | `hit@1` / `hit@3` / `hit@5` | Searching with the question itself, is the evidence in the top 1 / 3 / 5 chunks? |
-| `in_pipeline_context` | Does the evidence reach the thesis agent (top 5 chunks of the fixed queries, 400 characters each)? |
+| `in_pipeline_context` | Does the evidence reach the thesis agent (the `CONTEXT_CHUNKS` whole chunks `retriever.select_context_chunks` picks from the pipeline's fixed queries)? |
 
 The eval builds its own ChromaDB collection (`sec_eval_aapl_...`), so it never touches the pipeline's index. Results go to `results/latest_<dataset>.json`; `results/baseline_<dataset>.json` is committed so changes can be compared.
 

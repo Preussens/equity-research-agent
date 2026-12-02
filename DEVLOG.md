@@ -1,5 +1,63 @@
 # Dev log
 
+## 2026-12-02 (part 2) — A clean held-out filing: Costco
+
+Microsoft stopped being a clean test once I used its misses to reword the queries (#12). I wrote a third 20-question set from Costco's FY2026 10-K (filed 2026-10-07). It's a retailer with its own measures (comparable sales, membership fees, renewal rates, warehouse count). I scored it once, with nothing changed, and looked only at the summary scores.
+
+| | Apple | Microsoft | Costco |
+| --- | --- | --- | --- |
+| Role | tuning | tuning (was held-out) | **held-out** |
+| Evidence survives cleaning | 100% | 100% | 100% |
+| Question as query, hit@5 | 75% | 65% | 55% |
+| Reaches the LLM | 75% | 50% | **25%** |
+| Context tokens | ~4,200 | ~4,200 | ~4,150 |
+
+### 13. The honest number is 25%, not 75%
+
+**What it shows.** The scores fall in step with how much each filing shaped the settings: 75% on the filing they were tuned on, 50% on the one whose misses were studied, 25% on one never seen. The clean held-out score is the number that predicts a new ticker, and it means the thesis agent sees about a quarter of the filing facts an analyst would want.
+
+**Did #12's neutral wording generalise?** It did no harm: old and neutral queries both score 25% on Costco. But it didn't help either, since Costco also says "net sales". So the 40% → 50% gain on Microsoft fixed Microsoft's wording, not retrieval in general.
+
+**Why this matters for the next change.** Even searching with the exact question finds only 55% of Costco's facts in the top 5, so better query wording alone has a low ceiling. The structural ideas from the open questions (always include the MD&A highlights and summary tables, hybrid keyword + vector search) are the next candidates. Each will be judged by its Costco score, without studying Costco's misses.
+
+**Lesson.** Every look at a test set's failures turns it into training data. Keep at least one set you only ever score, and report that number, not the best one.
+
+## 2026-12-02 — Testing the RAG settings on a held-out filing
+
+The retrieval settings were tuned on 20 questions about Apple's 10-K, and the DEVLOG flagged that the 75% needed confirming on another company. I wrote a second 20-question set from Microsoft's FY2026 10-K (filed 2026-07-29) and scored it without changing anything first.
+
+| | Apple (tuning set) | Microsoft (held-out) |
+| --- | --- | --- |
+| Evidence survives cleaning | 100% | 100% |
+| Question as query, hit@5 | 75% | 65% |
+| Reaches the LLM, before | 75% | **40%** |
+| Reaches the LLM, after neutral queries | 75% | **50%** |
+| Context tokens | ~4,200 | ~4,200 |
+
+### 12. The "company-agnostic" queries were written in Apple's words
+
+**What went wrong.** On Microsoft only 40% of facts reached the thesis agent, against 75% on Apple.
+
+**Why.** Cleaning and embeddings held up: searching with the question itself still found 65% of the evidence in the top 5. The loss was in the fixed pipeline queries, which were meant to be company-agnostic but used Apple's vocabulary. "Net sales by product category" matched a sales-and-marketing expense paragraph, because Microsoft reports "revenue" by segment. "Gross margin… for products and services" matched boilerplate about how costs are allocated to segments.
+
+**How it was found.** By printing the 12 chunks each query put in front of the LLM for Microsoft, next to the questions that missed.
+
+**Fix.** I reworded the queries in neutral terms ("revenue or net sales by product, service or segment", "gross margin and gross margin percentage") and scored every variant on both filings:
+
+| Variant | Apple | Microsoft |
+| --- | --- | --- |
+| Original queries, 12 chunks | 75% | 40% |
+| Neutral wording, 12 chunks | 75% | 50% |
+| + a "summary of financial results" query | 55% | 50% |
+| + a "highlights of the fiscal year" query too | 50% | 50% |
+| Any of the above at 16 chunks | 75% | 40–50% |
+
+Extra queries made things worse: with 12 slots shared round-robin, each new topic pushes out another topic's best chunk. More chunks didn't help either. I kept only the neutral wording.
+
+**Result.** Microsoft 40% → 50%, Apple unchanged at 75%, same token budget. Still missing on Microsoft: the MD&A summary table (operating income, net income, EPS), the highlights bullets (Microsoft Cloud $214.4B, RPO $678B, Azure +41%, cloud gross margin 66%), cash from operations, headcount and the AI-capex risk.
+
+**Lesson.** A held-out set tests the words you chose as well as the numbers you tuned. And it can be used only once: having now read Microsoft's misses, any further tuning would fit Microsoft the way the old queries fit Apple. The next change needs a fresh held-out filing.
+
 ## 2026-12-01 (part 2) — A QA step that can actually check the brief
 
 After the RAG fixes I ran the pipeline for real on AAPL. The brief now quoted the current 10-K correctly (8 of 9 filing figures exact), but the run exposed four problems in the QA loop: QA couldn't verify most numbers, a rejected brief was saved as if it had passed, the revision cap was off by one, and the rating flipped during a revision.
@@ -220,7 +278,10 @@ The biggest lesson: passing tests and a clean run proved nothing. Every serious 
 
 ## Open questions
 
-- [ ] Does 75% hold on a held-out filing from another company?
+- [x] Does 75% hold on a held-out filing from another company? No: 40% on Microsoft, 50% after neutral query wording (#12).
+- [ ] Do the highlights bullets and summary table at the top of MD&A need section-aware retrieval (always include them) rather than better queries?
+- [x] Which third filing is the next held-out set? Costco FY2026 (#13): 25% reaches the LLM.
+- [ ] A bank 10-K (no gross margin, net interest income instead) as a fourth, harder held-out set?
 - [ ] Why does the product-sales table (iPhone, Services, Mac) still miss every query?
 - [ ] Does more 10-K context actually make the brief better? Needs a real run and an answer-quality eval.
 - [ ] Would hybrid BM25 + vector search fix number-heavy tables that embeddings rank poorly?
