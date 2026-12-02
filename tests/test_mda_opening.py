@@ -52,3 +52,21 @@ def test_mda_opening_selected_before_query_results():
     query_hit = {"text": "q", "relevance_score": 0.9, "query_rank": 0}
     mda = {"text": "m", "relevance_score": 1.0, "query_rank": -1}
     assert retriever.select_context_chunks([query_hit, mda], max_chunks=1) == [mda]
+
+
+def test_heading_with_em_dash_and_broken_words():
+    assert retriever._MDA_HEADING.search("Item 7—Management's Discussion and Analysis of")
+    assert retriever._ITEM8_HEADING.search("ITEM 8. FINANCIAL STATE MENTS AND SUPPLEMENTARY DATA INC OME")
+
+
+def test_quoted_cross_reference_is_not_the_heading(monkeypatch):
+    xref = "see the section titled “Item 7-Management's Discussion and Analysis of Financial Condition” and"
+    _use(monkeypatch, [TOC, xref, "business", BODY, "highlights"])
+    assert [c["metadata"]["chunk_index"] for c in retriever.mda_opening_chunks("T", 1)] == [3]
+
+
+def test_financial_statements_start_skips_toc(monkeypatch):
+    toc8 = "Item 8. Financial Statements and Supplementary Data 31 Item 9. Changes in"
+    body8 = "Item 8. Financial Statements and Supplementary Data Index to Consolidated Statements"
+    _use(monkeypatch, [toc8, "business", BODY, body8, "notes"])
+    assert retriever.financial_statements_start("T") == 3

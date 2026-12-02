@@ -1,14 +1,14 @@
 {
   "dataset": "msft_10k_fy2026",
-  "run_at": "2026-12-02T15:31:21",
+  "run_at": "2026-12-02T15:38:10",
   "summary": {
     "n_questions": 20,
     "survives_cleaning": 1.0,
     "hit@1": 0.45,
     "hit@3": 0.65,
-    "hit@5": 0.7,
-    "in_pipeline_context": 0.65,
-    "context_tokens_est": 7009
+    "hit@5": 0.75,
+    "in_pipeline_context": 0.7,
+    "context_tokens_est": 8294
   },
   "questions": [
     {
@@ -16,7 +16,7 @@
       "type": "numeric_table",
       "question": "What was Microsoft's total revenue in fiscal 2026 and how fast did it grow?",
       "survives_cleaning": true,
-      "hit_rank": 5,
+      "hit_rank": 4,
       "in_pipeline_context": true
     },
     {
@@ -32,8 +32,8 @@
       "type": "numeric_table",
       "question": "What were net income and diluted EPS in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": null,
-      "in_pipeline_context": false
+      "hit_rank": 3,
+      "in_pipeline_context": true
     },
     {
       "id": "q04",
@@ -48,7 +48,7 @@
       "type": "numeric_prose",
       "question": "How much did commercial remaining performance obligation grow?",
       "survives_cleaning": true,
-      "hit_rank": null,
+      "hit_rank": 5,
       "in_pipeline_context": true
     },
     {
@@ -136,7 +136,7 @@
       "type": "numeric_prose",
       "question": "How much cash did Microsoft generate from operations in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": 3,
+      "hit_rank": 2,
       "in_pipeline_context": true
     },
     {
@@ -144,8 +144,8 @@
       "type": "numeric_table",
       "question": "How much did Microsoft spend on share repurchases in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": 2,
-      "in_pipeline_context": true
+      "hit_rank": null,
+      "in_pipeline_context": false
     },
     {
       "id": "q18",
@@ -161,7 +161,7 @@
       "question": "How many full-time employees did Microsoft have at June 30, 2026?",
       "survives_cleaning": true,
       "hit_rank": null,
-      "in_pipeline_context": false
+      "in_pipeline_context": true
     },
     {
       "id": "q20",

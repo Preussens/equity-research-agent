@@ -58,43 +58,67 @@ LEGACY_ANALYSIS_QUERIES = [
     "forward looking guidance outlook",
 ]
 
-# Queries phrased the way 10-K MD&A and risk sections are written, one per
-# topic an equity thesis needs. Company-agnostic: no one issuer's vocabulary
-# ("net sales", "product category" and "products and services" are Apple's;
-# Microsoft says "revenue" and reports by segment). Checked on a held-out
-# filing (eval/datasets/msft_10k_fy2026.json): 40% -> 50% of facts reach the
-# LLM, with Apple unchanged at 75%.
+# One query per standard item an equity analyst pulls from a 10-K, worded the
+# way any filer reports it (DEVLOG #16). They must be searched over the
+# narrative only (NARRATIVE_ONLY): over the whole filing, specific terms like
+# "effective tax rate" or "number of employees" land in the financial-statement
+# notes instead of MD&A.
 ANALYSIS_QUERIES = [
-    "revenue or net sales by product, service or segment and change from prior year",
-    "revenue by reportable segment and geographic region",
+    "total revenue or net sales and percentage change from prior year",
+    "revenue by product line, service or reportable segment",
+    "revenue by geographic region",
     "gross margin and gross margin percentage",
-    "operating expenses research and development sales marketing general and administrative",
-    "factors that drove the increase or decrease in revenue",
-    "share repurchases and dividends returned to shareholders",
-    "liquidity cash marketable securities and debt",
-    "risk factors competition regulation international trade",
+    "operating income and operating margin",
+    "net income and diluted earnings per share",
+    "research and development, sales and marketing, general and administrative expenses",
+    "effective tax rate",
+    "factors that drove the change in revenue compared with the prior year",
+    "net cash provided by operating activities",
+    "capital expenditures and purchases of property and equipment",
+    "share repurchases and dividends paid",
+    "cash, cash equivalents, investments and debt",
+    "number of employees",
+    "key operating metrics such as customers, subscribers, members, units or locations",
+    "risk factors competition regulation",
 ]
 
 # What the thesis agent receives from the filing (see select_context_chunks):
-# the MD&A opening chunks plus 12 query results, 20 x 1500 chars ≈ 7K tokens.
-# Chosen with eval/ on AAPL and MSFT (DEVLOG #14): facts reaching the LLM went
-# 75% -> 95% and 50% -> 60%; 20 query chunks without the MD&A opening gave only
-# 75% and 55%. Taking the MD&A chunks out of 12 slots instead made both worse.
+# the MD&A opening chunks plus 16 query results, 24 x 1500 chars ≈ 8.5K tokens.
+# MD&A opening chosen in DEVLOG #14, queries and slots in #16. Facts reaching
+# the LLM: Apple 95%, Microsoft 70%, held-out Costco 45%.
 MDA_OPENING_CHUNKS = 8      # first chunks of the MD&A body, always included
-CONTEXT_CHUNKS = 12 + MDA_OPENING_CHUNKS   # chunks passed to the LLM
+QUERY_CHUNKS = 16           # best search results, one query's best match at a time
+CONTEXT_CHUNKS = MDA_OPENING_CHUNKS + QUERY_CHUNKS   # chunks passed to the LLM
 CONTEXT_CHARS = None        # per-chunk character cap; None = whole chunk
 
 # The opening of MD&A (Item 7) is where most 10-Ks put the year's summary:
 # highlights, the headline results table, revenue by segment or product. These
 # chunks are added ahead of the query results, so they always get a slot.
 
+def _heading_pattern(item: str, title: str) -> re.Pattern:
+    """
+    A 10-K item heading, tolerant of how filings write it: "Item 7." or
+    "Item 7—", any apostrophe, and words broken up by stray spaces from the
+    HTML ("FINANCIAL STATE MENTS").
+    """
+    def word(w: str) -> str:
+        return r"\s?".join(re.escape(ch) for ch in w)
+    words = r"\W{0,3}\s*".join(word(w) for w in title.split())
+    return re.compile(rf"item\s*{item}\s*[.:\-\u2013\u2014]?\s*{words}", re.IGNORECASE)
+
+
 # The Item 7 heading in the body. The table-of-contents entry for the same
-# heading is followed by a page number and "Item 7A", so it is skipped.
-_MDA_HEADING = re.compile(
-    r"item\s*7\s*\.?\s*management\W{0,3}s\s+discussion\s+and\s+analysis",
-    re.IGNORECASE,
-)
+# heading is followed by a page number and "Item 7A", so it is skipped, as is
+# a quoted cross-reference ('see "Item 7-Management's Discussion..."').
+_MDA_HEADING = _heading_pattern("7", "management s discussion and analysis")
 _TOC_AFTER_HEADING = re.compile(r"item\s*7a", re.IGNORECASE)
+
+# Search only the narrative part of the filing (Items 1-7), not the financial
+# statements and notes (Item 8 onward): the notes are long and dense with the
+# same keywords, so they outrank the MD&A sentences that state the year's figures.
+NARRATIVE_ONLY = True
+_ITEM8_HEADING = _heading_pattern("8", "financial statements and supplementary data")
+_TOC_AFTER_ITEM8 = re.compile(r"item\s*9", re.IGNORECASE)
 
 
 def get_collection(ticker: str) -> chromadb.Collection:
@@ -164,6 +188,28 @@ def index_chunks(ticker: str, chunks: list[dict]) -> int:
     return len(new_chunks)
 
 
+def _heading_chunk(chunks: list[tuple[str, dict]], heading: re.Pattern,
+                   toc_follows: re.Pattern) -> Optional[int]:
+    """chunk_index of the first body (not table-of-contents) match of heading."""
+    for doc, meta in chunks:
+        for m in heading.finditer(doc):
+            quoted = re.search(r"[\"\u201c\u2018']\s*$", doc[max(0, m.start() - 3):m.start()])
+            if not quoted and not toc_follows.search(doc[m.end():m.end() + 200]):
+                return meta.get("chunk_index", 0)
+    return None
+
+
+def financial_statements_start(ticker: str) -> Optional[int]:
+    """chunk_index where Item 8 begins in the body, or None if not found."""
+    collection = get_collection(ticker)
+    if collection.count() == 0:
+        return None
+    got = collection.get(include=["documents", "metadatas"])
+    chunks = sorted(zip(got["documents"], got["metadatas"]),
+                    key=lambda dm: dm[1].get("chunk_index", 0))
+    return _heading_chunk(chunks, _ITEM8_HEADING, _TOC_AFTER_ITEM8)
+
+
 def mda_opening_chunks(ticker: str, n: int = MDA_OPENING_CHUNKS) -> list[dict]:
     """
     The first n chunks of the MD&A body, in filing order, or [] if no MD&A
@@ -178,14 +224,7 @@ def mda_opening_chunks(ticker: str, n: int = MDA_OPENING_CHUNKS) -> list[dict]:
     chunks = sorted(zip(got["documents"], got["metadatas"]),
                     key=lambda dm: dm[1].get("chunk_index", 0))
 
-    start = None
-    for doc, meta in chunks:
-        for m in _MDA_HEADING.finditer(doc):
-            if not _TOC_AFTER_HEADING.search(doc[m.end():m.end() + 200]):
-                start = meta.get("chunk_index", 0)
-                break
-        if start is not None:
-            break
+    start = _heading_chunk(chunks, _MDA_HEADING, _TOC_AFTER_HEADING)
     if start is None:
         return []
 
@@ -274,8 +313,13 @@ def _bm25_index(collection, name: str):
 
 
 def _search(collection, name: str, query: str, top_k: int,
-            where: Optional[dict], hybrid: bool) -> list[tuple[str, dict, float]]:
-    """One query's ranked (document, metadata, relevance) results."""
+            where: Optional[dict], hybrid: bool,
+            before_chunk: Optional[int] = None) -> list[tuple[str, dict, float]]:
+    """One query's ranked (document, metadata, relevance) results, from chunks
+    with chunk_index < before_chunk when it is given."""
+    if before_chunk is not None:
+        limit = {"chunk_index": {"$lt": before_chunk}}
+        where = {"$and": [where, limit]} if where else limit
     n = min(HYBRID_CANDIDATES if hybrid else top_k, collection.count())
     res = collection.query(query_texts=[query], n_results=n, where=where,
                            include=["documents", "metadatas", "distances"])
@@ -290,7 +334,9 @@ def _search(collection, name: str, query: str, top_k: int,
 
     _, docs, metas, bm25 = _bm25_index(collection, name)
     allowed = [i for i, m in enumerate(metas)
-               if not where or all(m.get(k) == v for k, v in where.items())]
+               if (before_chunk is None or m.get("chunk_index", 0) < before_chunk)
+               and all(m.get(k) == v for k, v in (where or {}).items()
+                       if not k.startswith("$") and k != "chunk_index")]
     scores = bm25.scores(query)
     keyword = sorted((i for i in allowed if scores[i] > 0),
                      key=lambda i: scores[i], reverse=True)[:HYBRID_CANDIDATES]
@@ -346,11 +392,12 @@ def retrieve_relevant_chunks(
         results.append(chunk)
 
     where_filter = {"section_hint": section_filter} if section_filter else None
+    before_chunk = financial_statements_start(ticker) if NARRATIVE_ONLY else None
 
     for query in queries:
         try:
             hits = _search(collection, ticker, query, top_k, where_filter,
-                           HYBRID_SEARCH if hybrid is None else hybrid)
+                           HYBRID_SEARCH if hybrid is None else hybrid, before_chunk)
             for rank, (doc, meta, score) in enumerate(hits):
                 chunk_id = f"{meta.get('ticker')}_{meta.get('form_type')}_{meta.get('chunk_index')}"
                 if chunk_id not in seen_ids:

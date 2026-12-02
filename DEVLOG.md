@@ -1,5 +1,55 @@
 # Dev log
 
+## 2026-12-02 (part 5) — Sharper queries, searched over the narrative only
+
+One query per standard 10-K item an analyst pulls (revenue, segments, regions, margins, operating income, EPS, expenses, tax rate, cash flow, capex, buybacks, cash and debt, employees, operating metrics, risks), searched only over Items 1–7. Also a correction to #14: its MD&A step had never applied to Costco.
+
+| | Apple | Microsoft | Costco (held-out) |
+| --- | --- | --- | --- |
+| Reaches the LLM, end of #15 (as recorded) | 90% | 65% | 45%* |
+| Same settings, heading bug fixed | 90% | 65% | 30% |
+| **Checklist queries, narrative only, 16 slots** | **95%** | **70%** | **45%** |
+| Context tokens | ~7,100 → ~8,500 | ~7,000 → ~8,300 | ~7,000 → ~8,500 |
+
+\* Not a valid figure: the MD&A step silently did nothing on Costco (see below).
+
+### 16. Specific queries need a narrower haystack
+
+**What went wrong first.** The 16 checklist queries did *worse* than the 8 broad ones over the whole filing: Microsoft fell from 65% to 40% at the same 12 slots. Printing where each query landed showed why. Segment, margin and operating-income queries all hit the same segment-accounting note. EPS hit the share-count note, and "number of employees" a stock-compensation note. With hybrid search, the long financial-statement notes win on keywords and drown out the MD&A sentences that state the year's figures.
+
+**Fix.** `NARRATIVE_ONLY`: searches skip everything from the Item 8 heading on. That finds Item 8 the same way #14 finds Item 7, so it needed the heading detection fixed first (next section).
+
+**Choosing, on Apple and Microsoft only:**
+
+| Queries | Searched | Slots | Apple | Microsoft |
+| --- | --- | --- | --- | --- |
+| broad 8 | whole filing | 12 | 90% | 65% |
+| checklist 16 | whole filing | 12 / 16 / 20 | 90% / 90% / 90% | 40% / 50% / 60% |
+| checklist 16 | narrative | 12 / 16 / 20 | 80% / 95% / 95% | 65% / 70% / 70% |
+| broad 8, control | narrative | 16 | 90% | 70% |
+
+The control shows the checklist itself adds only one Apple fact over the broad queries at the same size. That was too thin to decide on, so the rule was fixed before scoring Costco: adopt it only if Costco gains at least 2 facts (10 points). Costco: 30% → 45%. Adopted.
+
+**Cost.** ~1,400 more input tokens per run (~$0.005).
+
+### 17. The MD&A heading was never found on Costco (correction to #14)
+
+**What went wrong.** #14 reported Costco 25% → 35% from always including the MD&A opening. In fact the heading detection failed on Costco, so no MD&A chunks were added. All 20 slots went to search results, and the gain came from the bigger context alone. Microsoft's Item 8 heading wasn't found either.
+
+**Why.** Filings write headings differently. Costco uses an em dash ("Item 7—Management's"), and Microsoft's HTML splits words with stray spaces ("FINANCIAL STATE MENTS"). A looser pattern brings a new trap: Costco's risk factors quote the heading as a cross-reference ('see "Item 7-Management's Discussion…"').
+
+**How it was found.** While building the Item 8 check, by printing each filing's detected heading positions. Costco's MD&A came back empty.
+
+**Fix.** One heading pattern for any item: it accepts "." or dashes after the number, any apostrophe, and stray spaces inside words; it skips table-of-contents entries (the next item follows within 200 characters) and quoted cross-references. Tests cover each case. All three filings now resolve: Item 7 / Item 8 at chunks 116 / 135 (Apple), 128 / 177 (Microsoft) and 73 / 103 (Costco).
+
+**What it means.** With the MD&A step actually working, Costco scored 30%, not 45%. On Costco the 8 reserved chunks displaced search results that did better. #16 recovers the 45%, this time from a configuration that does what it says.
+
+**Lesson.** A step that silently does nothing looks the same as a step that works. Log or test that each structural step actually fired on every eval filing, not just that the score moved.
+
+### Held-out budget
+
+Costco has now settled three decisions (#14, #15, #16), by score only. Its misses are still unexamined, but each decision fits the settings to it a little. Add a fourth filing (a bank: no gross margin, net interest income instead) before the next tuning round.
+
 ## 2026-12-02 (part 4) — Hybrid search: embeddings + BM25
 
 Search with the exact question found only 55% of Costco's facts in the top 5, so search itself had become the limit. Each query now runs two searches: the embedding search, and BM25 keyword scoring over the same chunks. The two top-20 lists are merged with reciprocal rank fusion.
@@ -350,9 +400,10 @@ The biggest lesson: passing tests and a clean run proved nothing. Every serious 
 - [x] Does 75% hold on a held-out filing from another company? No: 40% on Microsoft, 50% after neutral query wording (#12).
 - [x] Do the highlights bullets and summary table at the top of MD&A need section-aware retrieval? Yes (#14): always including the MD&A opening took Costco 25% → 35%.
 - [x] Hybrid BM25 + vector search (#15): Costco hit@5 55% → 90%, reaching the LLM 35% → 45%.
-- [ ] Search now finds 90% of Costco facts for a specific question, but only 45% reach the LLM. Would more specific, still company-agnostic queries (one per standard 10-K metric) close the gap?
+- [x] Would more specific, company-agnostic queries close the search/pipeline gap? Only when searched over the narrative (#16): Costco 30% → 45%. The gap (90% vs 45%) remains.
+- [ ] Should the MD&A opening reserve fewer chunks? On Costco it displaced better search results (#17).
 - [x] Which third filing is the next held-out set? Costco FY2026 (#13): 25% reaches the LLM.
-- [ ] A bank 10-K (no gross margin, net interest income instead) as a fourth, harder held-out set?
+- [ ] A bank 10-K (no gross margin, net interest income instead) as a fourth held-out set: needed before the next tuning round (#16).
 - [ ] Why does the product-sales table (iPhone, Services, Mac) still miss every query?
 - [ ] Does more 10-K context actually make the brief better? Needs a real run and an answer-quality eval.
 - [x] Would hybrid BM25 + vector search fix number-heavy tables that embeddings rank poorly? Largely yes for search (#15).
