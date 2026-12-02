@@ -1,5 +1,28 @@
 # Dev log
 
+## 2026-12-02 (part 7) — Finding the real MD&A in cross-reference 10-Ks: not adopted
+
+#18 left cross-reference 10-Ks with no MD&A step and no narrative-only search. I built a fallback that finds the MD&A by its running page headers. It made search better on JPMorgan, but it cut what reaches the LLM, so by the rule set beforehand it ships switched off.
+
+| JPMorgan (held-out) | hit@5 | Reaches the LLM |
+| --- | --- | --- |
+| Stubs detected, whole filing searched (#18) | 30% | 25% |
+| Running-header fallback | 45% | **15%** |
+
+### 19. Running headers find the MD&A, but the reserved slots hurt
+
+**Idea.** Annual-report MD&As print "Management's discussion and analysis" as a page header, so the real MD&A is the longest dense run of chunks that mention it.
+
+**Designed on other banks, not JPMorgan.** A survey of five bank 10-Ks found as many layouts: Bank of America has normal headings; Goldman Sachs has stubs like JPMorgan; Morgan Stanley and Citi have no Item headings the detector finds; Wells Fargo puts its MD&A in an exhibit. I built the rule on Goldman (stubs) and Morgan Stanley (no headings). Allowing gaps of up to 10 chunks between mentions, their MD&As come out as runs of 93 and 39 mentions; stray mentions elsewhere form runs of 8 or fewer. So the MD&A is the longest run with at least 15 mentions, and Item 8 is taken to start just after it.
+
+**One look at JPMorgan's structure.** With a 6-chunk gap, JPMorgan's run was only 39 chunks long for a ~115-page MD&A. Annual-report layouts often print the section name on alternate pages only, so I widened the gap to 10, checking first that Goldman and Morgan Stanley were unaffected. I'm recording that this choice saw JPMorgan's layout (not its misses). The run then covered chunks 372–512, ending in the fair-value discussion that closes an MD&A, but starting in what reads like risk-management text: probably not the true start.
+
+**Rule set before scoring:** keep the fallback if JPMorgan doesn't fall below 25%. It fell to 15%, though hit@5 rose 30% → 45%. Narrowing the search to the narrative helped search, but the 8 reserved "MD&A opening" slots went to mid-MD&A text and displaced better results, as they did on Costco (#17).
+
+**Decision.** Not adopted. The code and its tests stay, behind `RUNNING_HEADER_FALLBACK = False`. The obvious next variant (use the fallback for the search cut-off but not the reserved slots) comes from JPMorgan's result, so testing it on JPMorgan would turn the held-out set into tuning data. It needs a question set on Goldman Sachs or Morgan Stanley first.
+
+**Lesson.** Better search and better context are different things. A step can raise hit@5 and still lower what the model sees, if it spends fixed slots badly. Fix the rule first, and accept a "no".
+
 ## 2026-12-02 (part 6) — A bank as the fourth held-out filing
 
 Costco had settled three decisions, so I added a fourth filing from a different kind of business: JPMorgan Chase's 2025 10-K. A bank has no gross margin or product sales; its thesis rests on net interest income, credit costs (provision, charge-offs, allowance) and capital (CET1, tangible book value). The 20 questions cover those. The filing is also ~1.4M characters, four times the tech 10-Ks.
@@ -429,7 +452,9 @@ The biggest lesson: passing tests and a clean run proved nothing. Every serious 
 - [ ] Should the MD&A opening reserve fewer chunks? On Costco it displaced better search results (#17).
 - [x] Which third filing is the next held-out set? Costco FY2026 (#13): 25% reaches the LLM.
 - [x] A bank 10-K as a fourth held-out set (#18): JPMorgan, 25% reaching the LLM.
-- [ ] For cross-reference 10-Ks, can the real MD&A be found (e.g. its running "Management's discussion and analysis" page headers) so both structural steps work again?
+- [x] For cross-reference 10-Ks, can the real MD&A be found by its running headers? Found roughly, but it cut JPMorgan's context score 25% → 15%; off (#19).
+- [ ] Write a question set for Goldman Sachs or Morgan Stanley (tuning data for bank layouts), then test the running-header fallback for the search cut-off only, without reserved MD&A slots.
+- [ ] Bank of America's Item 7 is detected at chunk 11 of 792, which looks like a cross-reference index rather than the MD&A. Check before using BAC.
 - [ ] Why does search with the exact question find only 30% on JPMorgan? Filing length, or many look-alike segment write-ups?
 - [ ] Why does the product-sales table (iPhone, Services, Mac) still miss every query?
 - [ ] Does more 10-K context actually make the brief better? Needs a real run and an answer-quality eval.

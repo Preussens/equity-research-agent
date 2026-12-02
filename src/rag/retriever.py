@@ -206,11 +206,47 @@ def _heading_chunk(chunks: list[tuple[str, dict]], heading: re.Pattern,
 MIN_MDA_CHUNKS = 5
 
 
+# Fallback for filings whose Item headings are stubs or missing: MD&A pages
+# carry a running header ("Management's discussion and analysis"), so the
+# real MD&A is the longest run of chunks that mention it, allowing gaps of up
+# to MDA_RUN_GAP chunks: a page spans ~3-4 chunks, and annual-report layouts
+# often print the section name on alternate pages only. Chosen on Goldman Sachs
+# and Morgan Stanley 10-Ks (DEVLOG #19): their MD&As give runs of 93 and 39
+# mentions; stray cross-references elsewhere give runs of 8 or fewer.
+_MDA_PHRASE = re.compile(r"management\W{0,3}s\s+discussion\s+and\s+analysis", re.IGNORECASE)
+MDA_RUN_GAP = 10
+MIN_MDA_RUN_MENTIONS = 15
+# Off: on held-out JPMorgan it raised hit@5 (30% -> 45%) but cut facts reaching
+# the LLM (25% -> 15%), failing the rule fixed before scoring (DEVLOG #19).
+RUNNING_HEADER_FALLBACK = False
+
+
+def _mda_from_running_headers(chunks: list[tuple[str, dict]]) -> tuple[Optional[int], Optional[int]]:
+    """(MD&A start, first chunk after it) from running headers, or (None, None)."""
+    best = None  # [first, last, mentions]
+    run = None
+    for doc, meta in chunks:
+        if not _MDA_PHRASE.search(doc):
+            continue
+        i = meta.get("chunk_index", 0)
+        if run and i - run[1] <= MDA_RUN_GAP:
+            run[1], run[2] = i, run[2] + 1
+        else:
+            run = [i, i, 1]
+        if best is None or run[2] > best[2]:
+            best = list(run)
+    if best is None or best[2] < MIN_MDA_RUN_MENTIONS:
+        return None, None
+    return best[0], best[1] + 1
+
+
 def _filing_layout(ticker: str) -> tuple[list[tuple[str, dict]], Optional[int], Optional[int]]:
     """
-    (chunks in filing order, MD&A start, Item 8 start). Both starts are None
-    when the headings are cross-reference stubs, so callers fall back to
-    treating the filing as one undivided document.
+    (chunks in filing order, MD&A start, Item 8 start). When the Item 7
+    heading is a cross-reference stub or missing, MD&A is located by its
+    running page headers instead, and "Item 8 start" is the first chunk after
+    it. Both are None when neither works, so callers treat the filing as one
+    undivided document.
     """
     collection = get_collection(ticker)
     if collection.count() == 0:
@@ -220,10 +256,20 @@ def _filing_layout(ticker: str) -> tuple[list[tuple[str, dict]], Optional[int], 
                     key=lambda dm: dm[1].get("chunk_index", 0))
     mda = _heading_chunk(chunks, _MDA_HEADING, _TOC_AFTER_HEADING)
     fs = _heading_chunk(chunks, _ITEM8_HEADING, _TOC_AFTER_ITEM8)
-    if mda is not None and fs is not None and fs - mda < MIN_MDA_CHUNKS:
+    stubs = mda is not None and fs is not None and fs - mda < MIN_MDA_CHUNKS
+    if stubs and not RUNNING_HEADER_FALLBACK:
         print(f"[retriever] {ticker}: Item 7 and Item 8 headings are "
               f"cross-reference stubs; searching the whole filing")
         return chunks, None, None
+    if RUNNING_HEADER_FALLBACK and (stubs or mda is None):
+        mda, fs = _mda_from_running_headers(chunks)
+        how = "cross-reference stubs" if stubs else "not found"
+        if mda is None:
+            print(f"[retriever] {ticker}: Item 7 heading {how}, no MD&A running "
+                  f"headers; searching the whole filing")
+        else:
+            print(f"[retriever] {ticker}: Item 7 heading {how}; MD&A found by "
+                  f"running headers at chunks {mda}-{fs - 1}")
     return chunks, mda, fs
 
 

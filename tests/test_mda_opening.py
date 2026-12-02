@@ -81,3 +81,26 @@ def test_cross_reference_10k_stubs_disable_both_steps(monkeypatch):
     _use(monkeypatch, [TOC, "business", stub7 + " " + stub8, "annual report", "MD&A", "notes"])
     assert retriever.financial_statements_start("T") is None
     assert retriever.mda_opening_chunks("T", 3) == []
+
+
+def test_running_headers_locate_mda_when_headings_are_stubs(monkeypatch):
+    monkeypatch.setattr(retriever, "RUNNING_HEADER_FALLBACK", True)
+    stub = ("Item 7. Management's Discussion and Analysis appears on pages 45-160. "
+            "Item 8. Financial Statements and Supplementary Data appear on pages 161-300.")
+    page = "Form 10-K 47 Management's discussion and analysis net revenue was"
+    mda = [page if i % 3 == 0 else "MD&A text" for i in range(3 * retriever.MIN_MDA_RUN_MENTIONS)]
+    filler = ["risk factors"] * (retriever.MDA_RUN_GAP + 1)  # stub is far from the real MD&A
+    docs = [TOC, "business", stub, *filler, *mda, "auditor's report", "notes"]
+    _use(monkeypatch, docs)
+    first = 3 + len(filler)
+    after = first + 3 * (retriever.MIN_MDA_RUN_MENTIONS - 1) + 1
+    assert [c["metadata"]["chunk_index"] for c in retriever.mda_opening_chunks("T", 2)] == [first, first + 1]
+    assert retriever.financial_statements_start("T") == after
+
+
+def test_few_stray_mentions_are_not_an_mda(monkeypatch):
+    monkeypatch.setattr(retriever, "RUNNING_HEADER_FALLBACK", True)
+    stray = "see Management's discussion and analysis"
+    _use(monkeypatch, ["cover", stray, "x", stray, "y", "notes"])
+    assert retriever.mda_opening_chunks("T", 2) == []
+    assert retriever.financial_statements_start("T") is None
