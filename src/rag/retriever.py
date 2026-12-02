@@ -30,6 +30,8 @@ Architecture decisions:
 
 from __future__ import annotations
 
+import re
+
 from pathlib import Path
 from typing import Optional
 import chromadb
@@ -72,11 +74,26 @@ ANALYSIS_QUERIES = [
     "risk factors competition regulation international trade",
 ]
 
-# What the thesis agent receives from the filing (see select_context_chunks).
-# 12 x 1500-char chunks ≈ 4.2K tokens; chosen with eval/ (AAPL 15/20 facts reach
-# it; held-out MSFT 10/20). 16 chunks gained nothing on either filing.
-CONTEXT_CHUNKS = 12         # chunks passed to the LLM
+# What the thesis agent receives from the filing (see select_context_chunks):
+# the MD&A opening chunks plus 12 query results, 20 x 1500 chars ≈ 7K tokens.
+# Chosen with eval/ on AAPL and MSFT (DEVLOG #14): facts reaching the LLM went
+# 75% -> 95% and 50% -> 60%; 20 query chunks without the MD&A opening gave only
+# 75% and 55%. Taking the MD&A chunks out of 12 slots instead made both worse.
+MDA_OPENING_CHUNKS = 8      # first chunks of the MD&A body, always included
+CONTEXT_CHUNKS = 12 + MDA_OPENING_CHUNKS   # chunks passed to the LLM
 CONTEXT_CHARS = None        # per-chunk character cap; None = whole chunk
+
+# The opening of MD&A (Item 7) is where most 10-Ks put the year's summary:
+# highlights, the headline results table, revenue by segment or product. These
+# chunks are added ahead of the query results, so they always get a slot.
+
+# The Item 7 heading in the body. The table-of-contents entry for the same
+# heading is followed by a page number and "Item 7A", so it is skipped.
+_MDA_HEADING = re.compile(
+    r"item\s*7\s*\.?\s*management\W{0,3}s\s+discussion\s+and\s+analysis",
+    re.IGNORECASE,
+)
+_TOC_AFTER_HEADING = re.compile(r"item\s*7a", re.IGNORECASE)
 
 
 def get_collection(ticker: str) -> chromadb.Collection:
@@ -146,11 +163,50 @@ def index_chunks(ticker: str, chunks: list[dict]) -> int:
     return len(new_chunks)
 
 
+def mda_opening_chunks(ticker: str, n: int = MDA_OPENING_CHUNKS) -> list[dict]:
+    """
+    The first n chunks of the MD&A body, in filing order, or [] if no MD&A
+    heading is found (e.g. a 10-Q, or a filing that words the heading oddly).
+    """
+    if n <= 0:
+        return []
+    collection = get_collection(ticker)
+    if collection.count() == 0:
+        return []
+    got = collection.get(include=["documents", "metadatas"])
+    chunks = sorted(zip(got["documents"], got["metadatas"]),
+                    key=lambda dm: dm[1].get("chunk_index", 0))
+
+    start = None
+    for doc, meta in chunks:
+        for m in _MDA_HEADING.finditer(doc):
+            if not _TOC_AFTER_HEADING.search(doc[m.end():m.end() + 200]):
+                start = meta.get("chunk_index", 0)
+                break
+        if start is not None:
+            break
+    if start is None:
+        return []
+
+    return [
+        {
+            "text": doc,
+            "metadata": meta,
+            "relevance_score": 1.0,
+            "query": "mda_opening",
+            "query_rank": -1,  # ahead of every query's best match
+        }
+        for doc, meta in chunks
+        if start <= meta.get("chunk_index", 0) < start + n
+    ]
+
+
 def retrieve_relevant_chunks(
     ticker: str,
     queries: Optional[list[str]] = None,
     top_k: int = DEFAULT_TOP_K,
     section_filter: Optional[str] = None,
+    mda_opening: int = MDA_OPENING_CHUNKS,
 ) -> list[dict]:
     """
     Retrieve the most relevant SEC chunks for a set of queries.
@@ -164,6 +220,8 @@ def retrieve_relevant_chunks(
         top_k: Number of results per query before deduplication
         section_filter: If set, only return chunks from this section
                        (e.g. "risk_factors", "mda")
+        mda_opening: Also return the first this-many chunks of the MD&A body,
+                     ranked ahead of every query (0 = search results only)
     """
     collection = get_collection(ticker)
 
@@ -174,6 +232,11 @@ def retrieve_relevant_chunks(
     queries = queries or ANALYSIS_QUERIES
     seen_ids = set()
     results = []
+
+    for chunk in mda_opening_chunks(ticker, mda_opening):
+        meta = chunk["metadata"]
+        seen_ids.add(f"{meta.get('ticker')}_{meta.get('form_type')}_{meta.get('chunk_index')}")
+        results.append(chunk)
 
     where_filter = {"section_hint": section_filter} if section_filter else None
 

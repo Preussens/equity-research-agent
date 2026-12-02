@@ -114,7 +114,8 @@ def run(dataset_path: Path) -> dict:
         if ev not in ref:
             raise ValueError(f"{item['id']}: evidence not found in the filing — fix the dataset")
 
-        hits = _quiet(retrieve_relevant_chunks, key, queries=[item["question"]], top_k=TOP_K)
+        hits = _quiet(retrieve_relevant_chunks, key, queries=[item["question"]], top_k=TOP_K,
+                      mda_opening=0)
         hit_rank = next(
             (i + 1 for i, c in enumerate(hits) if _contains(c["text"], ev)), None
         )

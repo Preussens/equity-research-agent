@@ -1,0 +1,54 @@
+"""
+The MD&A opening chunks: found from the body heading, never the table of
+contents, and always ahead of query results. No network calls, no embeddings.
+"""
+
+import src.rag.retriever as retriever
+
+TOC = ("Item 7. Management's Discussion and Analysis of Financial Condition and "
+       "Results of Operations 24 Item 7A. Quantitative and Qualitative Disclosures")
+BODY = ("Item 7. Management’s Discussion and Analysis of Financial Condition and "
+        "Results of Operations The following discussion should be read in conjunction")
+
+
+class FakeCollection:
+    def __init__(self, docs):
+        # stored out of order, as a vector store may return them
+        self.items = list(enumerate(docs))[::-1]
+
+    def count(self):
+        return len(self.items)
+
+    def get(self, include=None):
+        return {
+            "documents": [d for _, d in self.items],
+            "metadatas": [{"ticker": "T", "form_type": "10-K", "chunk_index": i}
+                          for i, _ in self.items],
+        }
+
+
+def _use(monkeypatch, docs):
+    monkeypatch.setattr(retriever, "get_collection", lambda ticker: FakeCollection(docs))
+
+
+def test_skips_table_of_contents_and_returns_body_in_order(monkeypatch):
+    _use(monkeypatch, ["cover", TOC, "business", "risk factors", BODY, "highlights", "segments", "liquidity"])
+    chunks = retriever.mda_opening_chunks("T", 3)
+    assert [c["metadata"]["chunk_index"] for c in chunks] == [4, 5, 6]
+    assert all(c["query_rank"] == -1 for c in chunks)
+
+
+def test_no_heading_returns_nothing(monkeypatch):
+    _use(monkeypatch, ["cover", TOC, "business"])
+    assert retriever.mda_opening_chunks("T", 3) == []
+
+
+def test_zero_chunks_requested(monkeypatch):
+    _use(monkeypatch, [BODY, "highlights"])
+    assert retriever.mda_opening_chunks("T", 0) == []
+
+
+def test_mda_opening_selected_before_query_results():
+    query_hit = {"text": "q", "relevance_score": 0.9, "query_rank": 0}
+    mda = {"text": "m", "relevance_score": 1.0, "query_rank": -1}
+    assert retriever.select_context_chunks([query_hit, mda], max_chunks=1) == [mda]

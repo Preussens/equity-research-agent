@@ -1,14 +1,14 @@
 {
   "dataset": "cost_10k_fy2026",
-  "run_at": "2026-12-02T14:32:44",
+  "run_at": "2026-12-02T15:24:51",
   "summary": {
     "n_questions": 20,
     "survives_cleaning": 1.0,
     "hit@1": 0.4,
     "hit@3": 0.45,
     "hit@5": 0.55,
-    "in_pipeline_context": 0.25,
-    "context_tokens_est": 4152
+    "in_pipeline_context": 0.35,
+    "context_tokens_est": 6970
   },
   "questions": [
     {
@@ -81,7 +81,7 @@
       "question": "What was Costco's gross margin percentage in fiscal 2026?",
       "survives_cleaning": true,
       "hit_rank": null,
-      "in_pipeline_context": false
+      "in_pipeline_context": true
     },
     {
       "id": "q10",
@@ -89,7 +89,7 @@
       "question": "How did gasoline prices affect the gross margin percentage?",
       "survives_cleaning": true,
       "hit_rank": 5,
-      "in_pipeline_context": false
+      "in_pipeline_context": true
     },
     {
       "id": "q11",
