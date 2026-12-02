@@ -1,5 +1,41 @@
 # Dev log
 
+## 2026-12-02 — Testing the RAG settings on a held-out filing
+
+The retrieval settings were tuned on 20 questions about Apple's 10-K, and the DEVLOG flagged that the 75% needed confirming on another company. I wrote a second 20-question set from Microsoft's FY2026 10-K (filed 2026-07-29) and scored it without changing anything first.
+
+| | Apple (tuning set) | Microsoft (held-out) |
+| --- | --- | --- |
+| Evidence survives cleaning | 100% | 100% |
+| Question as query, hit@5 | 75% | 65% |
+| Reaches the LLM, before | 75% | **40%** |
+| Reaches the LLM, after neutral queries | 75% | **50%** |
+| Context tokens | ~4,200 | ~4,200 |
+
+### 12. The "company-agnostic" queries were written in Apple's words
+
+**What went wrong.** On Microsoft only 40% of facts reached the thesis agent, against 75% on Apple.
+
+**Why.** Cleaning and embeddings held up: searching with the question itself still found 65% of the evidence in the top 5. The loss was in the fixed pipeline queries, which were meant to be company-agnostic but used Apple's vocabulary. "Net sales by product category" matched a sales-and-marketing expense paragraph, because Microsoft reports "revenue" by segment. "Gross margin… for products and services" matched boilerplate about how costs are allocated to segments.
+
+**How it was found.** By printing the 12 chunks each query put in front of the LLM for Microsoft, next to the questions that missed.
+
+**Fix.** I reworded the queries in neutral terms ("revenue or net sales by product, service or segment", "gross margin and gross margin percentage") and scored every variant on both filings:
+
+| Variant | Apple | Microsoft |
+| --- | --- | --- |
+| Original queries, 12 chunks | 75% | 40% |
+| Neutral wording, 12 chunks | 75% | 50% |
+| + a "summary of financial results" query | 55% | 50% |
+| + a "highlights of the fiscal year" query too | 50% | 50% |
+| Any of the above at 16 chunks | 75% | 40–50% |
+
+Extra queries made things worse: with 12 slots shared round-robin, each new topic pushes out another topic's best chunk. More chunks didn't help either. I kept only the neutral wording.
+
+**Result.** Microsoft 40% → 50%, Apple unchanged at 75%, same token budget. Still missing on Microsoft: the MD&A summary table (operating income, net income, EPS), the highlights bullets (Microsoft Cloud $214.4B, RPO $678B, Azure +41%, cloud gross margin 66%), cash from operations, headcount and the AI-capex risk.
+
+**Lesson.** A held-out set tests the words you chose as well as the numbers you tuned. And it can be used only once: having now read Microsoft's misses, any further tuning would fit Microsoft the way the old queries fit Apple. The next change needs a fresh held-out filing.
+
 ## 2026-12-01 (part 2) — A QA step that can actually check the brief
 
 After the RAG fixes I ran the pipeline for real on AAPL. The brief now quoted the current 10-K correctly (8 of 9 filing figures exact), but the run exposed four problems in the QA loop: QA couldn't verify most numbers, a rejected brief was saved as if it had passed, the revision cap was off by one, and the rating flipped during a revision.
@@ -220,7 +256,9 @@ The biggest lesson: passing tests and a clean run proved nothing. Every serious 
 
 ## Open questions
 
-- [ ] Does 75% hold on a held-out filing from another company?
+- [x] Does 75% hold on a held-out filing from another company? No: 40% on Microsoft, 50% after neutral query wording (#12).
+- [ ] Do the highlights bullets and summary table at the top of MD&A need section-aware retrieval (always include them) rather than better queries?
+- [ ] Which third filing (different sector, e.g. a bank or retailer) is the next held-out set?
 - [ ] Why does the product-sales table (iPhone, Services, Mac) still miss every query?
 - [ ] Does more 10-K context actually make the brief better? Needs a real run and an answer-quality eval.
 - [ ] Would hybrid BM25 + vector search fix number-heavy tables that embeddings rank poorly?
