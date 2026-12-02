@@ -20,7 +20,9 @@ It scores the SEC RAG layer against 20-question ground-truth sets, each question
 | `datasets/ms_10k_fy2025.json` | Tuning set for bank layouts (no Item headings found; MD&A located by running headers): study its misses freely (DEVLOG #21) |
 | `datasets/jpm_10k_fy2025.json` | **Held-out set** (a bank, cross-reference 10-K, ~4x longer): don't look at its chunks or misses when choosing a change, only at its score (DEVLOG #18) |
 
-Run the others with `--dataset eval/datasets/<file>.json`. Score every change on all three. Only the held-out score tells you whether a change generalises; once you tune using its misses, retire it to tuning data and add a fresh filing.
+Run the others with `--dataset eval/datasets/<file>.json`. Score every change on every set.
+
+Current scores (facts reaching the LLM, `in_pipeline_context`; hit@5 in brackets): Apple 95% (95%), Microsoft 70% (75%), Costco 45% (90%), Goldman Sachs 65% (70%), Morgan Stanley 75% (70%), **JPMorgan, held-out, 30% (45%)**. Only the held-out score tells you whether a change generalises; once you tune using its misses, retire it to tuning data and add a fresh filing.
 
 | Metric | Question it answers |
 | --- | --- |
@@ -28,7 +30,7 @@ Run the others with `--dataset eval/datasets/<file>.json`. Score every change on
 | `hit@1` / `hit@3` / `hit@5` | Searching with the question itself, is the evidence in the top 1 / 3 / 5 chunks? |
 | `in_pipeline_context` | Does the evidence reach the thesis agent (the `CONTEXT_CHUNKS` whole chunks `retriever.select_context_chunks` picks from the pipeline's fixed queries)? |
 
-The eval builds its own ChromaDB collection (`sec_eval_aapl_...`), so it never touches the pipeline's index. Results go to `results/latest_<dataset>.json`; `results/baseline_<dataset>.json` is committed so changes can be compared.
+The eval builds its own ChromaDB collection per filing (`sec_eval_<ticker>_...`), so it never touches the pipeline's index. Results go to `results/latest_<dataset>.json`; `results/baseline_<dataset>.json` is committed so changes can be compared.
 
 ## Adding questions
 
