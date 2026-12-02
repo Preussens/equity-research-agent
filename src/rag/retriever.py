@@ -30,6 +30,7 @@ Architecture decisions:
 
 from __future__ import annotations
 
+import math
 import re
 
 from pathlib import Path
@@ -201,12 +202,116 @@ def mda_opening_chunks(ticker: str, n: int = MDA_OPENING_CHUNKS) -> list[dict]:
     ]
 
 
+# Hybrid search: each query's top candidates by embedding and by BM25 keyword
+# score are merged with reciprocal rank fusion. Embeddings match meaning; BM25
+# matches exact terms ("membership fee", "renewal rate", "Azure") that a small
+# embedding model blurs, which matters most for number-heavy tables.
+# Chosen with eval/ (DEVLOG #15): on the held-out Costco set, search with the
+# question found 90% of facts in the top 5 (embeddings alone: 55%) and 45% reached
+# the LLM (35%). BM25 weight 0.5 tied embeddings-only on the tuning filings'
+# pipeline score; 1.0 cost Apple 10 points.
+HYBRID_SEARCH = True
+HYBRID_CANDIDATES = 20      # per method, before fusion
+RRF_K = 60                  # standard reciprocal-rank-fusion constant
+BM25_WEIGHT = 0.5           # BM25 share of the fused score (embeddings = 1)
+
+_STOPWORDS = frozenset(
+    "a an and are as at be by did do does for from had has have how in is it its "
+    "of on or the to was were what when which who why with during their this that".split()
+)
+_TOKEN = re.compile(r"[a-z]+|\d+(?:[.,]\d+)*")
+
+
+def _tokenize(text: str) -> list[str]:
+    return [t.replace(",", "") for t in _TOKEN.findall(text.lower()) if t not in _STOPWORDS]
+
+
+class BM25:
+    """Okapi BM25 over a fixed set of documents."""
+
+    def __init__(self, docs: list[str], k1: float = 1.5, b: float = 0.75):
+        self.k1, self.b = k1, b
+        self.tfs = []
+        df: dict[str, int] = {}
+        for doc in docs:
+            tf: dict[str, int] = {}
+            for tok in _tokenize(doc):
+                tf[tok] = tf.get(tok, 0) + 1
+            self.tfs.append(tf)
+            for tok in tf:
+                df[tok] = df.get(tok, 0) + 1
+        self.lengths = [sum(tf.values()) for tf in self.tfs]
+        self.avg_len = (sum(self.lengths) / len(self.lengths)) if self.lengths else 0.0
+        n = len(docs)
+        self.idf = {t: math.log(1 + (n - f + 0.5) / (f + 0.5)) for t, f in df.items()}
+
+    def scores(self, query: str) -> list[float]:
+        terms = set(_tokenize(query))
+        out = []
+        for tf, length in zip(self.tfs, self.lengths):
+            score = 0.0
+            norm = self.k1 * (1 - self.b + self.b * length / (self.avg_len or 1))
+            for t in terms:
+                f = tf.get(t)
+                if f:
+                    score += self.idf[t] * f * (self.k1 + 1) / (f + norm)
+            out.append(score)
+        return out
+
+
+_bm25_cache: dict[tuple, tuple] = {}
+
+
+def _bm25_index(collection, name: str):
+    """(ids, documents, metadatas, BM25) for a collection, cached per size."""
+    key = (name, collection.count())
+    if key not in _bm25_cache:
+        got = collection.get(include=["documents", "metadatas"])
+        _bm25_cache.clear()  # keep only the latest collection in memory
+        _bm25_cache[key] = (got["ids"], got["documents"], got["metadatas"],
+                            BM25(got["documents"]))
+    return _bm25_cache[key]
+
+
+def _search(collection, name: str, query: str, top_k: int,
+            where: Optional[dict], hybrid: bool) -> list[tuple[str, dict, float]]:
+    """One query's ranked (document, metadata, relevance) results."""
+    n = min(HYBRID_CANDIDATES if hybrid else top_k, collection.count())
+    res = collection.query(query_texts=[query], n_results=n, where=where,
+                           include=["documents", "metadatas", "distances"])
+    vector = [
+        (doc, meta, round(1 - dist, 4))  # cosine: lower distance = more relevant
+        for doc, meta, dist in zip(res.get("documents", [[]])[0],
+                                   res.get("metadatas", [[]])[0],
+                                   res.get("distances", [[]])[0])
+    ]
+    if not hybrid:
+        return vector[:top_k]
+
+    _, docs, metas, bm25 = _bm25_index(collection, name)
+    allowed = [i for i, m in enumerate(metas)
+               if not where or all(m.get(k) == v for k, v in where.items())]
+    scores = bm25.scores(query)
+    keyword = sorted((i for i in allowed if scores[i] > 0),
+                     key=lambda i: scores[i], reverse=True)[:HYBRID_CANDIDATES]
+
+    fused: dict[int, list] = {}  # chunk_index -> [doc, meta, rrf]
+    for rank, (doc, meta, _) in enumerate(vector):
+        fused.setdefault(meta.get("chunk_index"), [doc, meta, 0.0])[2] += 1 / (RRF_K + rank + 1)
+    for rank, i in enumerate(keyword):
+        fused.setdefault(metas[i].get("chunk_index"), [docs[i], metas[i], 0.0])[2] += BM25_WEIGHT / (RRF_K + rank + 1)
+    best = (1 + BM25_WEIGHT) / (RRF_K + 1)  # top of both lists
+    ranked = sorted(fused.values(), key=lambda x: x[2], reverse=True)[:top_k]
+    return [(doc, meta, round(rrf / best, 4)) for doc, meta, rrf in ranked]
+
+
 def retrieve_relevant_chunks(
     ticker: str,
     queries: Optional[list[str]] = None,
     top_k: int = DEFAULT_TOP_K,
     section_filter: Optional[str] = None,
     mda_opening: int = MDA_OPENING_CHUNKS,
+    hybrid: Optional[bool] = None,
 ) -> list[dict]:
     """
     Retrieve the most relevant SEC chunks for a set of queries.
@@ -222,6 +327,8 @@ def retrieve_relevant_chunks(
                        (e.g. "risk_factors", "mda")
         mda_opening: Also return the first this-many chunks of the MD&A body,
                      ranked ahead of every query (0 = search results only)
+        hybrid: Embedding + BM25 search (default HYBRID_SEARCH); False =
+                embedding search only
     """
     collection = get_collection(ticker)
 
@@ -242,25 +349,16 @@ def retrieve_relevant_chunks(
 
     for query in queries:
         try:
-            query_result = collection.query(
-                query_texts=[query],
-                n_results=min(top_k, collection.count()),
-                where=where_filter,
-                include=["documents", "metadatas", "distances"],
-            )
-
-            docs = query_result.get("documents", [[]])[0]
-            metas = query_result.get("metadatas", [[]])[0]
-            distances = query_result.get("distances", [[]])[0]
-
-            for rank, (doc, meta, dist) in enumerate(zip(docs, metas, distances)):
+            hits = _search(collection, ticker, query, top_k, where_filter,
+                           HYBRID_SEARCH if hybrid is None else hybrid)
+            for rank, (doc, meta, score) in enumerate(hits):
                 chunk_id = f"{meta.get('ticker')}_{meta.get('form_type')}_{meta.get('chunk_index')}"
                 if chunk_id not in seen_ids:
                     seen_ids.add(chunk_id)
                     results.append({
                         "text": doc,
                         "metadata": meta,
-                        "relevance_score": round(1 - dist, 4),  # cosine: lower dist = more relevant
+                        "relevance_score": score,
                         "query": query,
                         "query_rank": rank,  # 0 = this query's best match
                     })

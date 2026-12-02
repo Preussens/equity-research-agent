@@ -1,14 +1,14 @@
 {
   "dataset": "aapl_10k_fy2026",
-  "run_at": "2026-12-02T15:24:42",
+  "run_at": "2026-12-02T15:31:16",
   "summary": {
     "n_questions": 20,
     "survives_cleaning": 1.0,
     "hit@1": 0.4,
-    "hit@3": 0.55,
-    "hit@5": 0.75,
-    "in_pipeline_context": 0.95,
-    "context_tokens_est": 6980
+    "hit@3": 0.65,
+    "hit@5": 1.0,
+    "in_pipeline_context": 0.9,
+    "context_tokens_est": 7122
   },
   "questions": [
     {
@@ -32,7 +32,7 @@
       "type": "numeric_table",
       "question": "What were Services net sales in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": null,
+      "hit_rank": 5,
       "in_pipeline_context": true
     },
     {
@@ -40,7 +40,7 @@
       "type": "numeric_table",
       "question": "What were Mac net sales in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": 3,
+      "hit_rank": 2,
       "in_pipeline_context": true
     },
     {
@@ -64,7 +64,7 @@
       "type": "numeric_table",
       "question": "How much did Greater China net sales grow in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": 5,
+      "hit_rank": 4,
       "in_pipeline_context": true
     },
     {
@@ -72,7 +72,7 @@
       "type": "qualitative",
       "question": "Why did Greater China net sales increase in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": 4,
+      "hit_rank": 2,
       "in_pipeline_context": true
     },
     {
@@ -120,7 +120,7 @@
       "type": "numeric_table",
       "question": "How much did Apple spend on research and development in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": null,
+      "hit_rank": 5,
       "in_pipeline_context": true
     },
     {
@@ -136,7 +136,7 @@
       "type": "numeric_table",
       "question": "What were Apple's total operating expenses in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": null,
+      "hit_rank": 4,
       "in_pipeline_context": true
     },
     {
@@ -144,8 +144,8 @@
       "type": "numeric_prose",
       "question": "How many shares did Apple repurchase in fiscal 2026, and for how much?",
       "survives_cleaning": true,
-      "hit_rank": 5,
-      "in_pipeline_context": true
+      "hit_rank": 4,
+      "in_pipeline_context": false
     },
     {
       "id": "q18",
@@ -160,7 +160,7 @@
       "type": "numeric_prose",
       "question": "How many full-time equivalent employees did Apple have at fiscal year end 2026?",
       "survives_cleaning": true,
-      "hit_rank": null,
+      "hit_rank": 5,
       "in_pipeline_context": false
     },
     {
@@ -168,7 +168,7 @@
       "type": "qualitative",
       "question": "How does Apple describe the risk from restrictions on international trade such as tariffs?",
       "survives_cleaning": true,
-      "hit_rank": null,
+      "hit_rank": 3,
       "in_pipeline_context": true
     }
   ]

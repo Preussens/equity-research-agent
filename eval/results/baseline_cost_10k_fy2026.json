@@ -1,14 +1,14 @@
 {
   "dataset": "cost_10k_fy2026",
-  "run_at": "2026-12-02T15:24:51",
+  "run_at": "2026-12-02T15:31:26",
   "summary": {
     "n_questions": 20,
     "survives_cleaning": 1.0,
-    "hit@1": 0.4,
-    "hit@3": 0.45,
-    "hit@5": 0.55,
-    "in_pipeline_context": 0.35,
-    "context_tokens_est": 6970
+    "hit@1": 0.45,
+    "hit@3": 0.6,
+    "hit@5": 0.9,
+    "in_pipeline_context": 0.45,
+    "context_tokens_est": 7040
   },
   "questions": [
     {
@@ -16,8 +16,8 @@
       "type": "numeric_prose",
       "question": "What were Costco's net sales in fiscal 2026 and how fast did they grow?",
       "survives_cleaning": true,
-      "hit_rank": null,
-      "in_pipeline_context": false
+      "hit_rank": 3,
+      "in_pipeline_context": true
     },
     {
       "id": "q02",
@@ -64,7 +64,7 @@
       "type": "numeric_prose",
       "question": "What were Costco's member renewal rates at the end of fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": null,
+      "hit_rank": 5,
       "in_pipeline_context": false
     },
     {
@@ -72,7 +72,7 @@
       "type": "numeric_table",
       "question": "How many paid members did Costco have at fiscal year end 2026?",
       "survives_cleaning": true,
-      "hit_rank": null,
+      "hit_rank": 4,
       "in_pipeline_context": false
     },
     {
@@ -80,7 +80,7 @@
       "type": "numeric_table",
       "question": "What was Costco's gross margin percentage in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": null,
+      "hit_rank": 3,
       "in_pipeline_context": true
     },
     {
@@ -88,7 +88,7 @@
       "type": "qualitative",
       "question": "How did gasoline prices affect the gross margin percentage?",
       "survives_cleaning": true,
-      "hit_rank": 5,
+      "hit_rank": 4,
       "in_pipeline_context": true
     },
     {
@@ -112,7 +112,7 @@
       "type": "numeric_prose",
       "question": "What was Costco's effective tax rate in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": null,
+      "hit_rank": 5,
       "in_pipeline_context": false
     },
     {
@@ -128,8 +128,8 @@
       "type": "numeric_table",
       "question": "How many new warehouses did Costco open in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": null,
-      "in_pipeline_context": false
+      "hit_rank": 5,
+      "in_pipeline_context": true
     },
     {
       "id": "q16",
@@ -152,7 +152,7 @@
       "type": "numeric_table",
       "question": "How much stock did Costco repurchase in fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": 2,
+      "hit_rank": 1,
       "in_pipeline_context": true
     },
     {
@@ -160,7 +160,7 @@
       "type": "numeric_table",
       "question": "How many employees did Costco have at the end of fiscal 2026?",
       "survives_cleaning": true,
-      "hit_rank": null,
+      "hit_rank": 4,
       "in_pipeline_context": false
     },
     {
@@ -168,7 +168,7 @@
       "type": "qualitative",
       "question": "How does Costco describe its dependence on U.S. and Canadian operations?",
       "survives_cleaning": true,
-      "hit_rank": 5,
+      "hit_rank": 3,
       "in_pipeline_context": false
     }
   ]

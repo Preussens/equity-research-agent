@@ -1,5 +1,39 @@
 # Dev log
 
+## 2026-12-02 (part 4) — Hybrid search: embeddings + BM25
+
+Search with the exact question found only 55% of Costco's facts in the top 5, so search itself had become the limit. Each query now runs two searches: the embedding search, and BM25 keyword scoring over the same chunks. The two top-20 lists are merged with reciprocal rank fusion.
+
+| | Apple | Microsoft | Costco (held-out) |
+| --- | --- | --- | --- |
+| Search with the question, hit@5: embeddings | 75% | 65% | 55% |
+| hit@5: hybrid | **100%** | **70%** | **90%** |
+| Reaches the LLM: embeddings | 95% | 60% | 35% |
+| Reaches the LLM: hybrid | 90% | **65%** | **45%** |
+| Context tokens | ~7,100 | ~7,000 | ~7,000 |
+
+### 15. Keywords find what a small embedding model blurs
+
+**Problem.** The local embedding model (all-MiniLM-L6-v2, 384 dimensions) captures roughly what a chunk is about, but not exact terms. "Membership fee", "renewal rate" or "Azure" in a question didn't reliably pull the one chunk that contains them, especially number-heavy table chunks whose embeddings are mostly noise.
+
+**Fix.** A small Okapi BM25 in `retriever.py`, with no new dependency. Numbers are kept whole ("5,907" → "5907") and stopwords dropped. The index is built from the stored chunks on first use and cached. For each query the top 20 from each method are merged by reciprocal rank fusion (k = 60), and the per-query `top_k` is kept as before.
+
+**Choosing the BM25 weight, on Apple and Microsoft only:**
+
+| BM25 weight | Apple: hit@5 / reaches LLM | Microsoft: hit@5 / reaches LLM |
+| --- | --- | --- |
+| off | 75% / 95% | 65% / 60% |
+| 0.3 | 90% / 90% | 70% / 60% |
+| 0.5 | 100% / 90% | 70% / 65% |
+| 0.7 | 100% / 85% | 70% / 65% |
+| 1.0 | 100% / 85% | 70% / 65% |
+
+On the pipeline score, 0.5 tied embeddings-only across the two tuning filings (155 points each), while searching was clearly better. With a tie, I set the rule before scoring Costco: adopt it if Costco doesn't fall below 35%. Costco went 35% → 45%, and its hit@5 55% → 90%.
+
+**Why the pipeline gains less than search.** The pipeline queries are generic ("revenue by reportable segment and geographic region"), and BM25 on generic words rewards chunks that just repeat them. That's why Apple lost a point of context (95% → 90%) while every question-style search improved. Search can now find the facts; the queries asking for them are the weak link.
+
+**Lesson.** Measure search and the pipeline separately. A better search engine helps only as much as the questions you put to it. And when the tuning data can't separate two options, decide the rule first, then let the held-out set decide.
+
 ## 2026-12-02 (part 3) — Always include the opening of MD&A
 
 Most 10-Ks open MD&A (Item 7) with the year's summary: highlights, the headline results table, revenue by segment or product. On the tuning filings that is where many missed facts sit: Microsoft's highlights begin ~1.9k characters after the Item 7 heading, Apple's net-sales and product tables ~5–6k after. So instead of hoping a query matches them, the retriever now finds the MD&A heading and always passes its first chunks to the thesis agent.
@@ -315,10 +349,11 @@ The biggest lesson: passing tests and a clean run proved nothing. Every serious 
 
 - [x] Does 75% hold on a held-out filing from another company? No: 40% on Microsoft, 50% after neutral query wording (#12).
 - [x] Do the highlights bullets and summary table at the top of MD&A need section-aware retrieval? Yes (#14): always including the MD&A opening took Costco 25% → 35%.
-- [ ] Costco is still at 35%, and search with the exact question finds only 55%: try hybrid BM25 + vector search next, judged on Costco.
+- [x] Hybrid BM25 + vector search (#15): Costco hit@5 55% → 90%, reaching the LLM 35% → 45%.
+- [ ] Search now finds 90% of Costco facts for a specific question, but only 45% reach the LLM. Would more specific, still company-agnostic queries (one per standard 10-K metric) close the gap?
 - [x] Which third filing is the next held-out set? Costco FY2026 (#13): 25% reaches the LLM.
 - [ ] A bank 10-K (no gross margin, net interest income instead) as a fourth, harder held-out set?
 - [ ] Why does the product-sales table (iPhone, Services, Mac) still miss every query?
 - [ ] Does more 10-K context actually make the brief better? Needs a real run and an answer-quality eval.
-- [ ] Would hybrid BM25 + vector search fix number-heavy tables that embeddings rank poorly?
+- [x] Would hybrid BM25 + vector search fix number-heavy tables that embeddings rank poorly? Largely yes for search (#15).
 - [ ] Can I explain cosine similarity, chunk overlap and hit@k without notes?
