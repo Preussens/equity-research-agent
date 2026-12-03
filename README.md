@@ -1,24 +1,24 @@
 # Multilingual Equity Research Pipeline
 
-An AI-powered equity research pipeline built with LangGraph and Claude. Takes a stock ticker as input and produces an institutional-quality research brief as output — grounded in real financial data, SEC filings, and multilingual news from English, Mandarin, and Thai sources.
+A LangGraph pipeline that turns a stock ticker and an analysis date into a one-page equity research brief, using prices and financial statements, news in English, Chinese and Thai, and the company's latest SEC 10-K. A QA agent reviews the brief against the same sources the thesis was written from and can send it back for revision.
 
-Built as a portfolio project targeting roles in quantitative research and AI engineering at organisations like GovTech Singapore and MAS.
+Most of the work went into measuring what the language model actually receives. A retrieval eval of 120 hand-verified questions over six 10-K filings scores each stage of the pipeline at no API cost.
+
+**Write-up:** [weijiewong.vercel.app/projects/equity-research](https://weijiewong.vercel.app/projects/equity-research) documents the architecture, retrieval, evaluation and limitations in detail.
 
 ---
 
-## What it does
+## Status
 
-```bash
-python main.py AAPL --date 2026-06-22
-```
+A research prototype, not investment advice.
 
-Produces a 700–900 word institutional research brief with:
-- Investment recommendation (BUY / HOLD / SELL) with conviction level
-- Valuation analysis grounded in pre-computed financial ratios
-- Bull and bear case arguments traceable to specific data points
-- Sentiment analysis across English, Mandarin, and Thai news sources
-- SEC 10-K filing excerpts retrieved via RAG (US-listed stocks), measured against hand-verified ground truth
-- QA loop that checks every number against the same sources the thesis used, revises the brief if it fails, and flags it if it never passes
+| | State at this commit |
+|---|---|
+| Pipeline | Runs end to end; the real runs recorded in DEVLOG.md are on a US ticker (AAPL) |
+| Retrieval | Measured: 45–95% of checked filing facts reach the model on five tuning filings, **30% on the held-out filing** |
+| Brief quality | Checked by hand on one real run (13 of 13 filing figures exact); no automated evaluation |
+| Valuation | Not implemented: the fair value is the model's own and was circular in the one checked run |
+| Tests | 49, no API calls |
 
 ---
 
@@ -28,246 +28,202 @@ Produces a 700–900 word institutional research brief with:
 START
   │
   ▼
-data_agent          ← yfinance + Tavily + Sina Finance + SET Thailand + SEC EDGAR
+data_agent          yfinance, Tavily, Sina Finance, SET, SEC EDGAR (no LLM)
+  │                 keeps the 10-K index current; retrieves 24 filing passages
+  ▼
+analytics_node      ratios, growth rates, data-quality flags (no LLM)
   │
   ▼
-analytics_node      ← pure pandas, zero LLM calls (16 unit tests)
+sentiment_agent     LLM: news sentiment and themes (structured output)
   │
   ▼
-sentiment_agent     ← LLM call #1: structured sentiment across 3 languages
+thesis_agent        LLM: rating, conviction, bull/bear case (structured output)
   │
   ▼
-thesis_agent        ← LLM call #2: investment thesis grounded in pre-computed metrics
+writer_agent        LLM: markdown brief, 600–900 words
   │
   ▼
-writer_agent        ← LLM call #3: 700–900 word institutional brief
+qa_agent            LLM: PASS or NEEDS_REVISION against 6 criteria (structured output)
   │
-  ▼
-qa_agent            ← LLM call #4: structured verdict against 6 explicit criteria
-  │
-  ├── PASS ─────────────────────────────────────────→ finalize_report → END
-  ├── NEEDS_REVISION (up to 2 revisions) ───────────→ thesis_agent (edits, doesn't rewrite)
-  └── still failing after 2 revisions ──────────────→ finalize_report (warning banner) → END
+  ├── PASS ─────────────────────────────→ finalize_report → END
+  ├── NEEDS_REVISION, ≤ 2 revisions ────→ thesis_agent (edits the previous thesis)
+  └── still failing after 2 revisions ──→ finalize_report (warning banner) → END
 ```
 
-### Key design decisions
+Every node reads and writes one shared `ResearchState` (`src/graph/state.py`). The order is fixed; the only conditional edge is `route_after_qa` in `src/agents/qa_agent.py`.
 
-**The LLM never calculates.** Every financial ratio — P/E, ROE, CAGR, FCF yield, debt/equity, ROIC, interest coverage — is computed deterministically by `src/analytics/compute.py` using pandas before any LLM sees a number. The LLM only narrates pre-verified facts. This eliminates hallucinated arithmetic entirely.
+### Design choices
 
-**Structured output via tool use.** The sentiment, thesis, and QA agents all return Pydantic models via Anthropic's tool_use API, not free-form text. This means every agent output is validated and type-safe before it enters the shared state.
+**Ratios are computed in Python, not by the model.** `src/analytics/compute.py` produces 18 metrics before any prompt is built. Most valuation and margin ratios come precomputed from yfinance's `.info`; ROIC, revenue and earnings CAGR, gross-margin trend, interest coverage, FCF yield and capex/revenue are computed from the statements. Missing inputs become `None` plus a data-quality flag. This keeps the model's arithmetic out of the figures it is given, though it can still misquote or invent a number, which is what the QA step checks for.
 
-**Explicit QA criteria, same evidence as the author.** The QA agent evaluates against six enumerated criteria (`thesis_supported_by_provided_metrics`, `no_invented_numbers`, `bull_bear_balance`, `news_themes_referenced`, `professional_tone_and_format`, `data_gaps_acknowledged`) — not whatever the LLM decides to check. It sees exactly the sources the thesis was built from (`src/agents/evidence.py` formats them once for both), so it can tell a real 10-K figure from an invented one, and it returns `unsupported_numbers` so every verdict can be audited.
+**Structured output by forced tool use.** `call_llm` (`src/utils/llm.py`) turns a Pydantic model into a tool definition, forces the model to call it, and validates the result. The sentiment, thesis and QA agents use this; the writer returns free text. The schema does not restrict fields such as the recommendation to fixed values, and a response without the tool call raises without a retry.
 
-**Circuit breaker on the revision loop.** The QA→thesis→writer loop allows up to 2 revision rounds (3 QA passes) via `route_after_qa()`. A revision edits the previous thesis to fix only QA's issues, and any rating change is logged. Every route ends at `finalize_report`, which sets `qa_status`; a brief QA never approved gets a warning banner listing the failed criteria instead of looking like an approved one.
+**QA sees what the author saw.** `src/agents/evidence.py` formats every source once for both the thesis and QA agents, and a test checks that they receive identical filing excerpts. QA scores six named criteria and returns `unsupported_numbers`, so each verdict can be audited.
 
-**RAG over SEC filings, tuned against ground truth.** US-listed stocks trigger a fetch of the most recent 10-K from SEC EDGAR (re-indexed whenever a newer filing appears). The filing is cleaned without corrupting numbers, split into 1,500-character overlapping chunks and indexed into ChromaDB with local embeddings (all-MiniLM-L6-v2, no API key needed). The thesis agent then gets ~8,500 tokens of filing text:
-
-- **The opening of MD&A** (8 chunks): the year's summary, found by the Item 7 heading — or, in cross-reference 10-Ks like the big banks', by the MD&A's running page headers and its "Executive Overview".
-- **16 checklist queries** (16 chunks): one per standard item an analyst pulls (revenue, segments, margins, EPS, tax rate, cash flow, capex, buybacks, headcount, operating metrics, risks), worded for any company and searched over the narrative only (Items 1–7), with **hybrid search**: embeddings plus BM25 keyword scoring, merged by reciprocal rank fusion.
-
-Every one of these settings was chosen by measuring how many hand-verified filing facts reach the LLM (see [Evaluation](#evaluation)), not by guesswork.
-
-**Multilingual information advantage.** Material news about Asian companies often breaks in Mandarin or Thai sources hours before English coverage. The pipeline ingests Sina Finance (Chinese) and SET Thailand (Thai), translates via deep-translator, and tracks language coverage in the sentiment output. The LLM synthesises across all three languages.
+**Bounded revisions that say when they stop.** Up to two revisions (three QA passes). A revision edits the previous thesis, and any rating change is logged to `errors`. Every path ends at `finalize_report`, which records `qa_status` and puts a warning banner on a brief QA never approved.
 
 ---
 
-## Project structure
+## Install
 
-```
-equity-research-agent/
-├── src/
-│   ├── graph/
-│   │   ├── state.py          # ResearchState TypedDict + make_initial_state()
-│   │   └── pipeline.py       # LangGraph StateGraph with conditional QA edge
-│   ├── agents/
-│   │   ├── data_agent.py     # Data retrieval (no LLM)
-│   │   ├── evidence.py       # Formats the sources once, for both thesis and QA
-│   │   ├── analytics_node.py # Financial ratio computation (no LLM)
-│   │   ├── sentiment_agent.py # Structured sentiment via tool_use
-│   │   ├── thesis_agent.py   # Investment thesis via tool_use
-│   │   ├── writer_agent.py   # Markdown brief generation
-│   │   └── qa_agent.py       # QA verdict + conditional routing
-│   ├── analytics/
-│   │   └── compute.py        # Pure pandas: PE, ROE, CAGR, ROIC, margin trend
-│   ├── rag/
-│   │   ├── sec_fetcher.py    # SEC EDGAR 10-K downloader
-│   │   ├── chunker.py        # Overlapping text chunker with section detection
-│   │   └── retriever.py      # ChromaDB + BM25 hybrid search, MD&A detection, context selection
-│   ├── ingestion/
-│   │   └── multilingual.py   # Sina Finance + SET Thailand scrapers + translation
-│   ├── tools/
-│   │   └── market_data.py    # yfinance + Tavily + SGX normalisation + dev cache
-│   └── utils/
-│       └── llm.py            # Anthropic API wrapper with structured output support
-├── eval/
-│   ├── datasets/             # 20-question ground-truth sets for six 10-Ks
-│   ├── results/              # Committed baselines to compare changes against
-│   └── run_retrieval_eval.py # Retrieval eval (no LLM calls)
-├── tests/                    # 49 unit tests, zero API calls
-├── main.py                   # CLI entrypoint
-├── streamlit_app.py          # Dashboard
-├── DEVLOG.md                 # Every problem found, how it was fixed, what it taught
-└── pyproject.toml            # Dependencies
-```
-
----
-
-## Differentiators vs existing open-source repos
-
-The closest comparable project is [virattt/ai-hedge-fund](https://github.com/virattt/ai-hedge-fund). Key differences:
-
-| Feature | This project | virattt/ai-hedge-fund |
-|---|---|---|
-| LLM arithmetic | LLM never calculates — pandas computes all ratios | LLM reasons over raw JSON numbers |
-| Structured output | Pydantic models via tool_use for all agents | Mix of structured and free-form |
-| QA loop | Explicit criteria, sees the same sources as the author, circuit breaker, audit trail | No QA layer |
-| RAG | SEC 10-K hybrid retrieval, measured on six filings with held-out evaluation | No RAG |
-| Multilingual | Mandarin (Sina Finance) + Thai (SET) + English | English only |
-| Tests and evals | 49 unit tests plus a retrieval eval, zero API calls | No analytics unit tests |
-| SGX support | Ticker normalisation for Singapore stocks | US stocks only |
-
----
-
-## Setup
-
-**Prerequisites:** Python 3.11+, pip
+Requires Python 3.11+.
 
 ```bash
-# Clone and install
 git clone https://github.com/Preussens/equity-research-agent.git
 cd equity-research-agent
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-
-# Configure API keys
-cp .env.example .env
-# Edit .env and add:
-# ANTHROPIC_API_KEY=sk-ant-...
-# TAVILY_API_KEY=tvly-...
+cp .env.example .env      # then add your keys
 ```
 
-**API keys needed:**
-- `ANTHROPIC_API_KEY` — required. Get from [console.anthropic.com](https://console.anthropic.com). Add $5 credit to activate.
-- `TAVILY_API_KEY` — optional but recommended for news. Free tier at [app.tavily.com](https://app.tavily.com) (1,000 searches/month).
+- `ANTHROPIC_API_KEY`: required for real runs.
+- `TAVILY_API_KEY`: optional; without it there is no English news.
 
-No other API keys needed. yfinance, SEC EDGAR, Sina Finance, and SET Thailand are all free with no authentication.
+yfinance, SEC EDGAR, Sina Finance and SET need no keys.
 
 ---
 
 ## Usage
 
 ```bash
-# US stock (triggers SEC RAG on first run)
-python main.py AAPL --date 2026-06-22
-
-# Singapore stock (SGX normalisation applied)
-python main.py DBS --date 2026-06-22
-
-# Thai stock (multilingual news from SET Thailand)
-python main.py PTT --date 2026-06-22
-
-# Save report to file
-python main.py AAPL --output reports/AAPL.md
-
-# Dump full state JSON after run
-python main.py AAPL --dump-state
-
-# Free dry run: real data, every Claude call replaced by a placeholder,
-# prompts saved to data/mock_llm/ for inspection (no API key needed)
-python main.py AAPL --mock-llm
+python main.py AAPL --date 2026-06-22                 # US stock: includes 10-K retrieval
+python main.py DBS --date 2026-06-22                  # SGX: a few names map to codes (DBS → D05.SI); otherwise pass D05.SI
+python main.py PTT.BK --date 2026-06-22               # SET stock: use the .BK suffix
+python main.py AAPL --output reports/AAPL.md          # choose the report path
+python main.py AAPL --dump-state                      # also save the final state as JSON
+python main.py AAPL --mock-llm                        # real data, no API calls; prompts saved to data/mock_llm/
 ```
 
-**First run on a new ticker** takes 30–60 seconds while the SEC 10-K is downloaded and indexed. Subsequent runs are faster due to the file-based dev cache in `data/cache/` and ChromaDB persistence in `data/chroma_db/`.
+The first run on a ticker downloads and indexes its 10-K (30–60 seconds). Data is cached in `data/cache/` and the index in `data/chroma_db/`; neither is committed. Ticker and date are not validated.
+
+**`--date` is only partly point-in-time.** The 10-K is the latest filed on or before the date, and English news comes from the 30 days before it. Prices, ratios and statements from yfinance, and Chinese and Thai news, are as of the day the code runs.
 
 ---
 
-## Running tests
+## Project structure
 
-```bash
-pytest
+```
+src/
+├── graph/
+│   ├── state.py               ResearchState, QAVerdict, make_initial_state
+│   └── pipeline.py            StateGraph and edges
+├── agents/
+│   ├── data_agent.py          fetches everything; re-indexes the 10-K when EDGAR has a newer one
+│   ├── analytics_node.py      wraps compute_financial_metrics
+│   ├── evidence.py            formats sources once for thesis and QA
+│   ├── sentiment_agent.py     news sentiment
+│   ├── thesis_agent.py        investment thesis; revisions edit the previous thesis
+│   ├── writer_agent.py        markdown brief
+│   └── qa_agent.py            QA verdict, route_after_qa, finalize_report
+├── analytics/compute.py       ratios, CAGR, margin trend, data-quality flags
+├── rag/
+│   ├── sec_fetcher.py         EDGAR lookup, 10-K download, HTML cleaning
+│   ├── chunker.py             1,500-character chunks with 300 overlap
+│   └── retriever.py           ChromaDB, BM25, rank fusion, MD&A detection, context selection
+├── ingestion/multilingual.py  Sina Finance, SET, translation with fallback
+├── tools/market_data.py       yfinance, Tavily, SGX ticker map, file cache
+└── utils/llm.py               Anthropic wrapper: forced tool use, mock mode
+eval/
+├── datasets/                  six 20-question sets, one per 10-K
+├── results/                   committed baselines
+└── run_retrieval_eval.py      retrieval eval (no LLM calls)
+tests/                         49 tests
+main.py                        CLI
+streamlit_app.py               dashboard
+DEVLOG.md                      every problem found, and how it was found and fixed
 ```
 
-49 tests, a few seconds, zero API calls. They cover:
-- Financial ratios (P/E, ROE, CAGR, FCF yield, ROIC, debt/equity normalisation, `_safe_div` edge cases) and data-quality flags
-- SEC text cleaning that keeps every number intact (e.g. "39.3%" never becomes "39. 3%")
-- Multilingual ingestion and translation fallbacks
-- The QA loop: revision cap at the boundary, rejected-brief banner, QA and thesis seeing identical sources
-- Retrieval: BM25 scoring and fusion, MD&A detection (table-of-contents entries, em-dash headings, quoted cross-references, cross-reference 10-K stubs, running headers)
+---
+
+## Retrieval
+
+The thesis and QA agents each receive 24 passages (~8,500 tokens) from the 10-K:
+
+1. **Cleaning** keeps every number: only script, style and the hidden inline-XBRL header are removed. (An earlier cleaner split on every "." and turned Apple's 39.3% product margin into "39. 2 %".)
+2. **Chunking**: 1,500 characters with 300 overlap, cut at paragraph or sentence breaks.
+3. **Start of the MD&A** (8 passages), chosen by position: the chunks after the Item 7 heading. For cross-reference 10-Ks, where Item 7 is a one-line stub, the MD&A is found from its running page headers and the slots start at its "Executive Overview"; without that heading no slots are reserved.
+4. **16 checklist queries** (16 passages): revenue, segments, margins, EPS, tax rate, cash flow, capex, buybacks, headcount, operating metrics, risks and more, searched only over the narrative before Item 8. Each query runs **hybrid search**: local all-MiniLM-L6-v2 embeddings (cosine) and Okapi BM25 (k1 = 1.5, b = 0.75), top 20 each, merged by reciprocal rank fusion (k = 60, BM25 weight 0.5).
+5. **Selection** takes each query's best match first, then each query's second-best, until 24 are taken. The eval uses the same function.
+
+No reranker, no table parsing: tables are flattened to rows of text.
 
 ---
 
 ## Evaluation
 
 ```bash
-python -m eval.run_retrieval_eval                                          # Apple, vs its baseline
-python -m eval.run_retrieval_eval --dataset eval/datasets/jpm_10k_fy2025.json  # any other set
+python -m eval.run_retrieval_eval                                               # Apple, against its baseline
+python -m eval.run_retrieval_eval --dataset eval/datasets/jpm_10k_fy2025.json   # any other set
 ```
 
-Each set has 20 questions about one 10-K, with the answer and a verbatim evidence quote checked by hand. The eval scores, per question, whether the evidence survives cleaning, whether search finds it, and whether it reaches the thesis agent. No LLM calls, no cost.
+Each dataset holds 20 questions about one 10-K, each with an answer and a verbatim evidence quote checked by hand. Per question the eval records whether the evidence survives cleaning, its rank when the question itself is the search query, and whether it is in the 24 passages the thesis agent receives. Matching is a substring test after normalising spacing and entities; it never repairs lost content. No LLM calls, so it is free, and reruns reproduce exactly. See [eval/README.md](eval/README.md).
 
-| 10-K | Role | Facts reaching the LLM |
-| --- | --- | --- |
-| Apple FY2026 | tuning | 95% |
-| Microsoft FY2026 | tuning | 70% |
-| Costco FY2026 | tuning | 45% |
-| Goldman Sachs 2025 | tuning (bank layout) | 65% |
-| Morgan Stanley 2025 | tuning (bank layout) | 75% |
-| **JPMorgan Chase 2025** | **held-out** | **30%** |
+## Results
 
-Settings are chosen on tuning sets; the held-out set is only ever scored, never studied, so its number is the honest estimate for a new ticker. When it started, **0%** of Apple's facts reached the LLM. [DEVLOG.md](DEVLOG.md) records each step, including the changes that didn't work. Details in [eval/README.md](eval/README.md).
+| 10-K | Role | hit@1 | hit@5 | Facts reaching the LLM |
+|---|---|---|---|---|
+| Apple FY2026 | tuning | 40% | 95% | 95% |
+| Microsoft FY2026 | tuning | 45% | 75% | 70% |
+| Costco FY2026 | tuning | 45% | 90% | 45% |
+| Goldman Sachs 2025 | tuning (bank) | 20% | 70% | 65% |
+| Morgan Stanley 2025 | tuning (bank) | 25% | 70% | 75% |
+| **JPMorgan Chase 2025** | **held out** | **0%** | **45%** | **30%** |
 
-**End to end.** In a real Apple run (2026-12-02), 19 of the 20 eval facts were in the thesis prompt, all 13 filing figures in the brief matched the 10-K exactly, and QA caught the one invented number.
+All six: 100% of evidence survives cleaning; ~8,300–8,500 tokens of filing context.
+
+Retrieval settings were chosen while looking at the five tuning filings, so their scores are optimistic. The held-out JPMorgan number is the better estimate for a new ticker, with a caveat: its individual misses have never been read, but its score was checked around three decisions and its layout was inspected once ([DEVLOG.md](DEVLOG.md) #18–#20). When the eval was first built, 0 of Apple's 20 facts reached the model.
+
+**One real run** (AAPL, 2026-12-02): 19 of the 20 eval facts were in the thesis prompt and the brief used 10; all 13 filing figures it cited matched the 10-K; QA rejected the first draft for one invented figure and approved the revision; the rating stayed HOLD. The fair value ($351–$361) was the current price to the 52-week high, and total net sales was left out. This is one run checked by hand, not a benchmark.
+
+### Cost
+
+That run used ~59.5k tokens, roughly $0.25–0.30 at claude-sonnet-4-6 pricing ($3 / $15 per million input / output tokens). Input and output are not logged separately, so the dollar figure is an estimate.
+
+| Agent | Calls | Tokens |
+|---|---|---|
+| sentiment_agent | 1 | ~1,700 |
+| thesis_agent | 2 | ~24,000 |
+| writer_agent | 2 | ~6,500 |
+| qa_agent | 2 | ~27,200 |
+| **Total** | | **~59,500** |
+
+Thesis and QA both carry the filing passages, which is most of the cost. Use `--mock-llm` to check data and prompts for free first.
 
 ---
 
-## Cost
+## Testing
 
-Measured on a real AAPL run (2026-12-02, one QA revision): **59.5k tokens, roughly $0.25–0.30** at claude-sonnet-4-6 pricing ($3 / $15 per million input / output tokens). Most of it is the ~8,500 tokens of 10-K context, which both the thesis and QA agents read.
+```bash
+pytest
+```
 
-| Agent | Tokens (one revision) |
-|---|---|
-| sentiment_agent | ~1,700 |
-| thesis_agent | ~24,000 |
-| writer_agent | ~6,500 |
-| qa_agent | ~27,200 |
-| **Total** | **~59,500** |
-
-Use `--mock-llm` to check data and prompts for free before spending on a real run.
+49 tests, a few seconds, no API calls: financial ratios and data-quality flags on fixed inputs; HTML cleaning that keeps numbers intact; multilingual ingestion and translation fallback; the QA loop (revision limit, warning banner, identical sources for thesis and QA); BM25 and fusion; MD&A detection for table-of-contents entries, em-dash headings, quoted cross-references, stub headings and running headers. Nothing tests the quality of LLM output.
 
 ---
 
 ## Known limitations
 
-- **Valuation is weak.** There is no valuation model yet (multiples against history or peers, or a DCF), so the LLM tends to anchor fair value to the current price and 52-week high.
-- **The brief uses about half the filing facts it is given** (10 of 19 on Apple) and can omit the headline revenue figure.
-- **Bank 10-Ks are harder.** The held-out JPMorgan set scores 30%: cross-reference layouts and ~4× longer filings.
-- **Point-in-time.** `--date` limits which filing is used, but yfinance data is always today's.
+- **No valuation model.** The fair value comes from the model and tends to anchor to the current price.
+- **Retrieval on unfamiliar layouts is weak.** 30% on the held-out bank filing.
+- **Not point-in-time** for yfinance data and Chinese/Thai news; unsuitable for backtesting.
+- **No answer-quality evaluation.** The brief used about half the facts it was given and can omit the headline revenue figure.
+- **The writer does not see the filing**, only the thesis; paraphrase drift and one date slip went through QA in the checked run.
+- **QA uses the same model** as the agents it reviews and sometimes lists supported numbers as unsupported.
+- **US 10-K filers only** for filing context; no 10-Q, so filing data can be up to a year old.
+- **Small eval:** 20 questions per filing, so one question is 5 points.
 
 ---
 
-## Technical decisions worth discussing
+## Roadmap
 
-**Why TypedDict for state instead of Pydantic BaseModel?**
-LangGraph's `StateGraph` requires a TypedDict — it uses the type annotations to validate partial state updates from each node. Pydantic is used for structured agent *outputs* (SentimentOutput, ThesisOutput, QAOutput) but not for the shared state itself.
+In rough priority order; none of these is implemented.
 
-**Why ChromaDB with local embeddings instead of OpenAI embeddings?**
-Local embeddings (all-MiniLM-L6-v2 via ONNX) eliminate a second paid API dependency and remove network latency from the indexing step. Their weakness is exact terms and number-heavy tables, which a small model blurs. Rather than pay for a bigger embedding model, BM25 keyword scoring runs alongside them: on the held-out set at the time (Costco), that took the share of facts found in the top 5 from 55% to 90%.
+1. A deterministic valuation step (multiples against history or peers, or a simple DCF) whose range the thesis must cite and QA can check.
+2. Answer-quality checks on the brief: headline figures present, valuation not anchored to the price.
+3. Score a filing that has never been looked at, to replace JPMorgan as the held-out set.
+4. Table-aware parsing and section-aware chunks, aimed at bank filings.
+5. Point-in-time prices and statements.
+6. Per-call input/output token logging, then prompt caching for the shared evidence block.
 
-**Why a pandas analytics node instead of letting the LLM compute ratios?**
-LLMs are inconsistent at arithmetic. If I ask Claude to compute a 3-year CAGR from raw revenue figures, I'll get slightly different numbers each run, and it will hallucinate plausible-looking figures when data is missing. Computing deterministically in pandas means the numbers are always correct, always auditable, and fully unit-testable without any API calls.
-
-**Why a circuit breaker at 2 revisions?**
-Without a hard cap, a sufficiently strict QA prompt will loop indefinitely. The circuit breaker ensures the pipeline always terminates in bounded time regardless of QA behaviour. Two revisions is enough in practice — if the brief still fails after two passes, the problem is usually data quality (missing metrics) rather than writing quality. Stopping must also be visible: a brief that hits the cap without passing is saved with a warning banner, not as if it had been approved.
-
-**Why build an eval before tuning retrieval?**
-Every serious bug in this project was silent: the pipeline ran, the tests passed, and the LLM still saw none of the filing facts it needed. A small hand-verified ground-truth set turned "seems fine" into a number (0%), showed which stage lost the facts, and kept each change honest — including two that were reverted because the held-out score went down.
-
-**Why Anthropic over other providers?**
-Claude's 200K context window is useful for long SEC filings. The tool_use API enforces structured output at the API level — the model cannot produce malformed JSON even if prompted adversarially. Extended thinking (available in claude-sonnet-4-6) can be enabled for the thesis agent on high-complexity analyses by changing one parameter in `llm.py`.
-
----
-
-## Author
-
-Built by Wei Jie as a portfolio project for quantitative research and AI engineering roles.
+[DEVLOG.md](DEVLOG.md) records every change, including those that were measured and rejected.

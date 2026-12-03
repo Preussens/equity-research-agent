@@ -30,7 +30,7 @@ Current scores (facts reaching the LLM, `in_pipeline_context`; hit@5 in brackets
 | `hit@1` / `hit@3` / `hit@5` | Searching with the question itself, is the evidence in the top 1 / 3 / 5 chunks? |
 | `in_pipeline_context` | Does the evidence reach the thesis agent (the `CONTEXT_CHUNKS` whole chunks `retriever.select_context_chunks` picks from the pipeline's fixed queries)? |
 
-The eval builds its own ChromaDB collection per filing (`sec_eval_<ticker>_...`), so it never touches the pipeline's index. Results go to `results/latest_<dataset>.json`; `results/baseline_<dataset>.json` is committed so changes can be compared.
+The eval builds its own ChromaDB collection per filing (`EVAL_<TICKER>_<accession>_<fingerprint>`, the fingerprint covering the cleaned text, chunk size, overlap and index version), so it never touches the pipeline's index. Results go to `results/latest_<dataset>.json`; `results/baseline_<dataset>.json` is committed so changes can be compared.
 
 ## Adding questions
 
